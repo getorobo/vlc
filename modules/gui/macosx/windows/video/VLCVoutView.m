@@ -60,6 +60,7 @@
     dispatch_queue_t _eventQueue;
     vlc_mutex_t _mutex;
     NSTrackingArea *_trackingArea;
+    NSPoint _windowOriginAtPress;
     VLCPlayerController *_playerController;
     VLCHotkeysController *_hotkeysController;
 }
@@ -162,6 +163,7 @@
 
 - (void)mouseDown:(NSEvent *)o_event
 {
+    _windowOriginAtPress = self.window.frame.origin;
     if (([o_event type] == NSEventTypeLeftMouseDown) && (! ([o_event modifierFlags] &  NSEventModifierFlagControl))) {
         if (o_event.clickCount == 1) {
             vlc_mutex_lock(&_mutex);
@@ -184,8 +186,11 @@
 - (void)mouseUp:(NSEvent *)event
 {
     if (event.type == NSEventTypeLeftMouseUp) {
+        // A window drag is not a click: reporting the release would pause playback.
+        // shortcut: the press stays latched after a window drag, clears on the next click; 360 video may skip one pause, fix by clearing it here
+        const BOOL windowMoved = !NSEqualPoints(self.window.frame.origin, _windowOriginAtPress);
         vlc_mutex_lock(&_mutex);
-        if (_wnd) {
+        if (_wnd && !windowMoved) {
             vlc_window_ReportMouseReleased(_wnd, MOUSE_BUTTON_LEFT);
         }
         vlc_mutex_unlock(&_mutex);
