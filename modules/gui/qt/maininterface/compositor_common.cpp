@@ -25,7 +25,7 @@
 #endif
 #include <QQuickItem>
 
-#ifdef QT5_DECLARATIVE_PRIVATE
+#ifdef QT_QUICK_PRIVATE
 #include <private/qquickwindow_p.h>
 #endif
 
@@ -106,7 +106,7 @@ void DummyRenderWindow::render()
     return;
 }
 
-#ifdef QT5_DECLARATIVE_PRIVATE
+#ifdef QT_QUICK_PRIVATE
 
 class OffscreenWindowPrivate: public QQuickWindowPrivate
 {
@@ -167,21 +167,6 @@ void CompositorOffscreenWindow::setWindowStateExt(Qt::WindowState state)
 //don't set the window visible, this would create the window, and show make it actually visible
 void CompositorOffscreenWindow::setPseudoVisible(bool)
 {
-}
-
-void CompositorOffscreenWindow::focusOutEvent(QFocusEvent *ev)
-{
-    // QTBUG-125309
-    // Although on Qt 6.5 it appears that the focus item
-    // is restored, it is not the case with Qt 6.2.
-#if QT_VERSION < QT_VERSION_CHECK(6, 5, 3)
-    QPointer<QQuickItem> focusItem = activeFocusItem();
-    QQuickWindow::focusOutEvent(ev);
-    if (focusItem)
-        focusItem->forceActiveFocus();
-#else
-    QQuickWindow::focusOutEvent(ev);
-#endif
 }
 
 #endif

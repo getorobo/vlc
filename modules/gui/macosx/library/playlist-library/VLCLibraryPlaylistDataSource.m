@@ -28,7 +28,6 @@
 #import "library/VLCLibraryCollectionViewFlowLayout.h"
 #import "library/VLCLibraryCollectionViewItem.h"
 #import "library/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.h"
-#import "library/VLCLibraryCollectionViewSupplementaryElementView.h"
 #import "library/VLCLibraryController.h"
 #import "library/VLCLibraryDataTypes.h"
 #import "library/VLCLibraryMasterDetailViewTableViewDelegate.h"
@@ -45,6 +44,7 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 @interface VLCLibraryPlaylistDataSource () {
     dispatch_queue_t _playlistQueue;
     NSArray<VLCMediaLibraryPlaylist *> *_playlists;
+    BOOL _connected;
 }
 
 @end
@@ -66,6 +66,12 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 {
     _playlistQueue = dispatch_queue_create("org.videolan.vlc.libraryplaylistdatasource.queue", DISPATCH_QUEUE_CONCURRENT);
     _libraryModel = VLCMain.sharedInstance.libraryController.libraryModel;
+    // Cached playlist members survive disconnecting the views.
+    NSNotificationCenter * const notificationCenter = NSNotificationCenter.defaultCenter;
+    [notificationCenter addObserver:self
+                           selector:@selector(mediaItemUpdated:)
+                               name:VLCLibraryModelMediaItemUpdated
+                             object:nil];
     [self connect];
     [self reloadData];
 }
@@ -88,6 +94,10 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 
 - (void)connect
 {
+    if (_connected) {
+        return;
+    }
+    _connected = YES;
     NSNotificationCenter * const notificationCenter = NSNotificationCenter.defaultCenter;
     [notificationCenter addObserver:self
                            selector:@selector(playlistsReset:)
@@ -105,7 +115,19 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 
 - (void)disconnect
 {
-    [NSNotificationCenter.defaultCenter removeObserver:self];
+    _connected = NO;
+    NSNotificationCenter * const notificationCenter = NSNotificationCenter.defaultCenter;
+    [notificationCenter removeObserver:self name:VLCLibraryModelPlaylistAdded object:nil];
+    [notificationCenter removeObserver:self name:VLCLibraryModelPlaylistUpdated object:nil];
+    [notificationCenter removeObserver:self name:VLCLibraryModelPlaylistDeleted object:nil];
+}
+
+- (void)mediaItemUpdated:(NSNotification *)notification
+{
+    VLCMediaLibraryMediaItem * const mediaItem = notification.object;
+    for (VLCMediaLibraryPlaylist * const playlist in self.playlists) {
+        [playlist updatePlaybackStateForCachedMediaItem:mediaItem];
+    }
 }
 
 - (void)playlistsReset:(NSNotification *)notification
@@ -310,18 +332,12 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 {
     [collectionView registerClass:VLCLibraryCollectionViewItem.class
             forItemWithIdentifier:VLCLibraryCollectionViewItemIdentifier];
-    [collectionView registerClass:VLCLibraryCollectionViewSupplementaryElementView.class
-       forSupplementaryViewOfKind:NSCollectionElementKindSectionHeader
-                   withIdentifier:VLCLibrarySupplementaryElementViewIdentifier];
 
     NSNib * const supplementaryDetailView =
         [[NSNib alloc] initWithNibNamed:@"VLCLibraryCollectionViewMediaItemListSupplementaryDetailView" bundle:nil];
     [collectionView registerNib:supplementaryDetailView
       forSupplementaryViewOfKind:VLCLibraryCollectionViewMediaItemListSupplementaryDetailViewKind
                   withIdentifier:VLCLibraryCollectionViewMediaItemListSupplementaryDetailViewIdentifier];
-
-    NSCollectionViewFlowLayout * const layout = collectionView.collectionViewLayout;
-    layout.headerReferenceSize = VLCLibraryCollectionViewSupplementaryElementView.defaultHeaderSize;
 
     collectionView.dataSource = self;
     [collectionView reloadData];
@@ -357,13 +373,7 @@ typedef NS_ENUM(NSInteger, VLCLibraryDataSourceCacheAction) {
 viewForSupplementaryElementOfKind:(NSCollectionViewSupplementaryElementKind)kind
                atIndexPath:(NSIndexPath *)indexPath
 {
-    if([kind isEqualToString:NSCollectionElementKindSectionHeader]) {
-        VLCLibraryCollectionViewSupplementaryElementView * const sectionHeadingView = [collectionView makeSupplementaryViewOfKind:kind withIdentifier:VLCLibrarySupplementaryElementViewIdentifier forIndexPath:indexPath];
-
-        sectionHeadingView.stringValue = _NS("Playlists");
-        return sectionHeadingView;
-
-    } else if ([kind isEqualToString:VLCLibraryCollectionViewMediaItemListSupplementaryDetailViewKind]) {
+    if ([kind isEqualToString:VLCLibraryCollectionViewMediaItemListSupplementaryDetailViewKind]) {
         NSString * const supplementaryDetailViewIdentifier =
             VLCLibraryCollectionViewMediaItemListSupplementaryDetailViewIdentifier;
         VLCLibraryCollectionViewMediaItemListSupplementaryDetailView * const supplementaryDetailView =
@@ -466,7 +476,7 @@ viewForSupplementaryElementOfKind:(NSCollectionViewSupplementaryElementKind)kind
     if (selectedRow < 0 || (NSUInteger)selectedRow >= self.playlists.count) {
         [self.headerDelegate updateHeaderForTableView:detailTableView
                                   withRepresentedItem:nil
-                                        fallbackTitle:_NS("Playlists")
+                                        fallbackTitle:@""
                                        fallbackDetail:_NS("Select a playlist")];
         return;
     }

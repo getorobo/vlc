@@ -36,7 +36,6 @@
 - (void)resetCachedListOfArtists;
 - (void)resetCachedListOfAlbums;
 - (void)resetCachedListOfGenres;
-- (void)resetCachedListOfGroups;
 - (void)resetCachedListOfShows;
 - (void)resetCachedListOfMovies;
 - (void)resetCachedListOfRecentMedia;
@@ -44,6 +43,7 @@
 - (void)resetCachedListOfRecentlyAddedVideoMedia;
 - (void)resetCachedListOfRecentlyAddedAudioMedia;
 - (void)mediaItemThumbnailGenerated:(VLCMediaLibraryMediaItem *)item;
+- (void)resetCachedListOfHistoryMedia;
 - (void)resetCachedListOfMonitoredFolders;
 - (void)handleMediaItemAddedEvent:(const vlc_ml_event_t *)event;
 - (void)handleMediaItemUpdateEvent:(const vlc_ml_event_t *)event;
@@ -54,8 +54,6 @@
 - (void)handleAlbumDeletionEvent:(const vlc_ml_event_t *)event;
 - (void)handleGenreUpdateEvent:(const vlc_ml_event_t *)event;
 - (void)handleGenreDeletionEvent:(const vlc_ml_event_t *)event;
-- (void)handleGroupUpdateEvent:(const vlc_ml_event_t *)event;
-- (void)handleGroupDeletionEvent:(const vlc_ml_event_t *)event;
 - (void)refreshCachedShowForLibraryID:(int64_t)libraryID;
 - (void)updateCachedShow:(VLCMediaLibraryShow *)show
                libraryID:(int64_t)libraryID
@@ -65,6 +63,8 @@
                   withBlock:(NSArray *(^)(void))block;
 - (NSObject *)beginCacheUpdateForGetter:(SEL)getter
                              generation:(NSUInteger *)generation;
+- (void)cancelCacheUpdateForToken:(NSObject *)token
+                           getter:(SEL)getter;
 - (void)performCacheWriteForGeneration:(NSUInteger)generation
                                  token:(NSObject *)token
                                 getter:(SEL)getter
@@ -76,13 +76,13 @@
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryArtist *> *cachedArtists;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryAlbum *> *cachedAlbums;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryGenre *> *cachedGenres;
-@property (readwrite, nonatomic) NSArray<VLCMediaLibraryGroup *> *cachedListOfGroups;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryShow *> *cachedListOfShows;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMovie *> *cachedListOfMovies;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentAudioMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentlyAddedVideoMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentlyAddedAudioMedia;
+@property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedHistoryMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryEntryPoint *> *cachedListOfMonitoredFolders;
 @property (readwrite, nonatomic) NSArray<NSString *> *cachedMediaTitles;
 @property (readonly, nonatomic) NSArray<VLCMediaLibraryFolderObserver *> *folderObservers;
@@ -103,7 +103,7 @@ VLCMediaLibraryMediaItem *VLCLibraryModelTestMediaItem(vlc_ml_media_type_t type,
 // Other queries and invalidations can proceed without depending on timing.
 @interface VLCLibraryModelTestQueryGate : VLCLibraryModelTestCacheReadGate
 - (instancetype)initWithLibrary:(vlc_medialibrary_t *)library
-                 observeEvents:(BOOL)observeEvents;
+                  observeEvents:(BOOL)observeEvents;
 
 // Pauses the next refresh before its token is registered.
 - (void)holdNextCacheUpdateForGetter:(SEL)getter
@@ -134,7 +134,7 @@ VLCMediaLibraryMediaItem *VLCLibraryModelTestMediaItem(vlc_ml_media_type_t type,
 @property (readonly) NSUInteger showListQueryCount;
 @property (readonly) NSDictionary<NSNumber *, NSNumber *> *showQueryCounts;
 - (void)observeDeletionsForMediaIDs:(NSArray<NSNumber *> *)mediaIDs
-                          handler:(dispatch_block_t)handler;
+                            handler:(dispatch_block_t)handler;
 - (void)holdNextShowQueryResultWithHandler:(dispatch_block_t)handler
                          completionHandler:(dispatch_block_t)completionHandler;
 - (void)releaseShowQuery;
@@ -152,7 +152,6 @@ typedef NS_ENUM(NSUInteger, VLCLibraryModelTestCacheKind) {
     VLCLibraryModelTestArtistCache,
     VLCLibraryModelTestAlbumCache,
     VLCLibraryModelTestGenreCache,
-    VLCLibraryModelTestGroupCache,
     VLCLibraryModelTestShowCache,
     VLCLibraryModelTestMovieCache,
     VLCLibraryModelTestRecentAudioCache,
@@ -165,8 +164,6 @@ typedef NS_ENUM(NSUInteger, VLCLibraryModelTestCacheKind) {
 // the tests control their order. No database query results are mocked.
 @interface VLCLibraryModelTestOverlapFixture : NSObject
 - (instancetype)initWithCacheKind:(VLCLibraryModelTestCacheKind)kind;
-- (instancetype)initWithGroupName:(NSString *)groupName
-                  otherGroupName:(NSString *)otherGroupName;
 @property (readonly) VLCLibraryModelTestQueryGate *model;
 @property (readonly) SEL cacheGetter;
 @property (readonly) NSArray<NSNotificationName> *changeNotifications;
@@ -187,7 +184,7 @@ typedef NS_ENUM(NSUInteger, VLCLibraryModelTestCacheKind) {
 - (void)deliverUpdateEvent;
 - (void)deliverUpdateEventForID:(int64_t)libraryID;
 - (BOOL)renameItemWithID:(int64_t)libraryID
-                    to:(NSString *)name;
+                      to:(NSString *)name;
 - (void)deliverDeletionEvent;
 - (void)deliverPendingDeletionEvent;
 - (void)deliverDeletionEventForID:(int64_t)libraryID;

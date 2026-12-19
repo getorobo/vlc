@@ -4,6 +4,7 @@
  * Copyright (C) 2023 VLC authors and VideoLAN
  *
  * Authors: Claudio Cambra <developer@claudiocambra.com>
+ *          Serhii Bykov <esphynox@gmail.com>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,13 +32,14 @@
 #import "library/VLCLibraryDataTypes.h"
 #import "library/VLCLibraryImageCache.h"
 #import "library/VLCInputItem.h"
+#import "library/VLCLyricEntry.h"
 
 #import "playqueue/VLCPlayQueueController.h"
 #import "playqueue/VLCPlayerController.h"
 
 @interface VLCMainVideoViewAudioMediaDecorativeView () <NSTableViewDataSource, NSTableViewDelegate>
 
-@property (readwrite) NSArray<NSDictionary<NSString *, id> *> *lyricsEntries;
+@property (readwrite) NSArray<VLCLyricEntry *> *lyricsEntries;
 @property (readwrite) NSInteger currentLyricIndex;
 
 @end
@@ -131,37 +133,10 @@
     VLCPlayerController * const playerController =
         VLCMain.sharedInstance.playQueueController.playerController;
 
-    NSString *syltData = nil;
-    if (playerController.showLyrics && playerController.lyricsAvailable) {
-        syltData = [playerController.currentMedia extraMetaForKey:@"sylt-data"];
-    }
-
-    if (!syltData || syltData.length == 0) {
-        self.lyricsEntries = @[];
-        self.currentLyricIndex = -1;
-        [self.lyricsTableView reloadData];
-        self.lyricsScrollView.hidden = YES;
-        self.foregroundCoverArtView.hidden = NO;
-        return;
-    }
-
-    NSMutableArray * const entries = [NSMutableArray array];
-    NSArray<NSString *> * const rawEntries = [syltData componentsSeparatedByString:@"\x1E"];
-    for (NSString * const rawEntry in rawEntries) {
-        if (rawEntry.length == 0) {
-            continue;
-        }
-        NSArray<NSString *> * const parts = [rawEntry componentsSeparatedByString:@"\x1F"];
-        if (parts.count >= 2) {
-            NSDictionary<NSString *, id> * const entry = @{
-                @"time": @([parts[0] longLongValue]),
-                @"text": parts[1]
-            };
-            [entries addObject:entry];
-        }
-    }
-
-    self.lyricsEntries = [entries copy];
+    const BOOL showLyrics = playerController.showLyrics && playerController.lyricsAvailable;
+    NSArray<VLCLyricEntry *> * const entries =
+        showLyrics ? playerController.currentMedia.synchronizedLyrics : nil;
+    self.lyricsEntries = entries ?: @[];
     self.currentLyricIndex = -1;
     [self.lyricsTableView reloadData];
 
@@ -174,56 +149,17 @@
 
 - (void)updateCurrentLyric
 {
-    const NSInteger lyricCount = (NSInteger)self.lyricsEntries.count;
-    if (lyricCount == 0) {
+    if (self.lyricsEntries.count == 0) {
         return;
     }
 
     VLCPlayerController * const playerController =
         VLCMain.sharedInstance.playQueueController.playerController;
-    const vlc_tick_t currentTime = playerController.time;
-    const long long currentTimeMs = MS_FROM_VLC_TICK(currentTime);
-
-    // 1. Check if we are still on the same lyric (most frequent case)
-    if (self.currentLyricIndex >= 0 && self.currentLyricIndex < lyricCount) {
-        const long long startTime =
-            [self.lyricsEntries[self.currentLyricIndex][@"time"] longLongValue];
-        const BOOL isLast = (self.currentLyricIndex == lyricCount - 1);
-        const long long nextStartTime = isLast
-            ? LLONG_MAX
-            : [self.lyricsEntries[self.currentLyricIndex + 1][@"time"] longLongValue];
-
-        if (currentTimeMs >= startTime && currentTimeMs < nextStartTime) {
-            return;
-        }
-
-        // 2. Check if it's simply the next one (normal linear playback transition)
-        if (!isLast && currentTimeMs >= nextStartTime) {
-            const NSInteger nextIndex = self.currentLyricIndex + 1;
-            const BOOL isNextLast = (nextIndex == lyricCount - 1);
-            const long long nextNextStartTime = isNextLast
-                ? LLONG_MAX
-                : [self.lyricsEntries[nextIndex + 1][@"time"] longLongValue];
-
-            if (currentTimeMs < nextNextStartTime) {
-                [self updateToLyricIndex:nextIndex];
-                return;
-            }
-        }
-    }
-
-    // 3. Fallback to search (for seeks, jumps, or initial playback)
-    NSInteger foundIndex = -1;
-    for (NSInteger i = 0; i < lyricCount; i++) {
-        if ([self.lyricsEntries[i][@"time"] longLongValue] <= currentTimeMs) {
-            foundIndex = i;
-        } else {
-            break;
-        }
-    }
-
-    if (foundIndex != self.currentLyricIndex) {
-        [self updateToLyricIndex:foundIndex];
+    const NSInteger index = [VLCLyricEntry indexForTime:playerController.time
+                                              inEntries:self.lyricsEntries
+                                           currentIndex:self.currentLyricIndex];
+    if (index != self.currentLyricIndex) {
+        [self updateToLyricIndex:index];
     }
 }
 
@@ -271,7 +207,7 @@
         return cellView;
     }
 
-    NSString * const text = self.lyricsEntries[row][@"text"];
+    NSString * const text = self.lyricsEntries[row].text;
     cellView.textField.stringValue = text;
 
     if (row == self.currentLyricIndex) {
@@ -297,12 +233,9 @@
         return;
     }
 
-    const long long lyricTimeMs = [self.lyricsEntries[clickedRow][@"time"] longLongValue];
-    const vlc_tick_t vlcTime = VLC_TICK_FROM_MS(lyricTimeMs);
-
     VLCPlayerController * const playerController =
         VLCMain.sharedInstance.playQueueController.playerController;
-    [playerController setTimePrecise:vlcTime];
+    [playerController setTimePrecise:self.lyricsEntries[clickedRow].time];
 }
 
 @end

@@ -36,10 +36,10 @@
 #include "encoder.h"
 #include "encoder_priv.h"
 
-static const int pi_channels_maps[] =
+static const vlc_channel_mask pi_channels_maps[] =
 {
     0,
-    AOUT_CHAN_CENTER,
+    AOUT_CHANS_MONO,
     AOUT_CHANS_2_0,
     AOUT_CHANS_2_1,
     AOUT_CHANS_4_0,

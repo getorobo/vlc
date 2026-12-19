@@ -19,10 +19,8 @@
 import QtQuick
 import QtQuick.Window
 
-
 import VLC.MainInterface
 import VLC.Style
-
 
 Window {
     visible: _componentCompleted && MainCtx.playqueuePanel.visible
@@ -35,9 +33,12 @@ Window {
     minimumWidth: playlistView.minimumWidth
 
     title: qsTr("Play Queue")
-    color: theme.bg.primary
+    color: Theme.bg.primary
 
     property bool _componentCompleted: false
+
+    Theme.palette: VLCStyle.palette
+    Theme.colorSet: Theme.View
 
     onVisibleChanged: {
         if (visible) {
@@ -69,7 +70,5 @@ Window {
         useAcrylic: false
         focus: true
         anchors.fill: parent
-
-        colorContext.palette: VLCStyle.palette
     }
 }

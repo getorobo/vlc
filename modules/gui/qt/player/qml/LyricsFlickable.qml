@@ -28,9 +28,7 @@ Flickable {
     property bool animationsEnabled: true
     property bool fadingEdgeEnabled: true
 
-    readonly property ColorContext colorContext: ColorContext {
-        colorSet: ColorContext.View
-    }
+    Theme.colorSet: Theme.View
 
     implicitWidth: contentWidth
     implicitHeight: contentHeight
@@ -45,8 +43,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     clip: !fadingEdge.implicitClipping && (height < implicitHeight)
 
-    // TODO: `vlcTime` type can not be used due to Qt 6.2:
-    signal playerPositionChangeRequested(var time)
+    signal playerPositionChangeRequested(vlcTime time)
 
     function snapToCurrentLyric() {
         const idx = Player.currentLyricIndex
@@ -106,8 +103,7 @@ Flickable {
                 id: lyricDelegate
 
                 required property int index
-                // TODO: `timedText` type can not be used due to Qt 6.2:
-                required property var modelData
+                required property timedText modelData
 
                 readonly property bool isCurrent: index === Player.currentLyricIndex
 
@@ -129,7 +125,7 @@ Flickable {
                 font.pixelSize: VLCStyle.fontSize_xlarge
                 font.weight: isCurrent ? Font.Bold : Font.Normal
 
-                color: lyricsFlickable.colorContext.fg.primary
+                color: lyricsFlickable.Theme.fg.primary
                 opacity: isCurrent ? 1.0 : 0.45
                 scale: isCurrent ? 1.0 : (VLCStyle.fontSize_large / VLCStyle.fontSize_xlarge)
 

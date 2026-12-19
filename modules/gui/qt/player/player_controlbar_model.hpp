@@ -20,8 +20,9 @@
 #define PLAYERCONTROLBARMODEL_HPP
 
 #include <QObject>
-#include <QJSValue>
+#include <QVariantList>
 #include <QMap>
+#include <QQmlEngine>
 
 #include <array>
 
@@ -32,6 +33,8 @@ class ControlListModel;
 class PlayerControlbarModel : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("PlayerControlbarModel is not creatable from QML")
 
     Q_PROPERTY(bool dirty READ dirty WRITE setDirty NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(bool empty READ empty NOTIFY emptyChanged FINAL)
@@ -64,8 +67,11 @@ public:
 
     static const QMap<PlayerIdentifier, const char*> playerIdentifierDictionary;
 
-    static QJSValue getPlaylistIdentifierListModel(class QQmlEngine *engine,
-                                                   class QJSEngine *scriptEngine);
+    /**
+     * list of the available player identifiers, each item has the properties:
+     * "identifier" (PlayerIdentifier) and "name" (displayable name)
+     */
+    static QVariantList availablePlayerIdentifiers();
 
     explicit PlayerControlbarModel(QObject *parent = nullptr);
     ~PlayerControlbarModel();

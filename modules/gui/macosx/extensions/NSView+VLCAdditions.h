@@ -33,12 +33,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) BOOL shouldShowDarkAppearance;
 
 - (void)enableSubviews:(BOOL)enabled;
+- (void)vlc_clipToRoundedCornersWithRadius:(CGFloat)radius;
 - (NSArray<NSLayoutConstraint *> *)constraintsToFillView:(NSView *)view activate:(BOOL)activate;
 - (NSArray<NSLayoutConstraint *> *)applyConstraintsToFillSuperview;
-
-// Returns the mouse-up event for a click, or nil for a drag.
-- (nullable NSEvent *)trackMouseDown:(NSEvent *)event
-                         dragHandler:(void (^ _Nullable)(NSEvent *event, BOOL didDrag))dragHandler;
 
 @end
 

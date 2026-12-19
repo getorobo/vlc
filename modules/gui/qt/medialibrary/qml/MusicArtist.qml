@@ -198,9 +198,6 @@ FocusScope {
                     property string _oldSortCriteria
 
                     function adjustAlbumSections() {
-                        if (!artistBanner) // context is lost, Qt 6.2 bug
-                            return
-
                         if (!(root._currentView instanceof Widgets.TableViewExt))
                             return
 
@@ -262,7 +259,7 @@ FocusScope {
                         }
 
                         background: Rectangle {
-                            color: theme.bg.secondary
+                            color: root.Theme.bg.secondary
                         }
 
                         contentItem: RowLayout {
@@ -286,7 +283,7 @@ FocusScope {
 
                                 readonly property real eDPR: MainCtx.effectiveDevicePixelRatio(Window.window)
 
-                                backgroundColor: theme.bg.primary
+                                backgroundColor: root.Theme.bg.primary
 
                                 fillMode: Image.PreserveAspectFit
 
@@ -494,11 +491,7 @@ FocusScope {
             })
     }
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.View
-    }
-
+    Theme.colorSet: Theme.View
 
     MLArtistModel {
         id: artistModel

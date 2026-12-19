@@ -25,7 +25,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-extern NSString * const VLCMediaLibraryMediaItemPasteboardType;
 extern NSString * const VLCMediaLibraryMediaItemUTI;
 
 @class VLCMediaLibraryMediaItem;
@@ -53,6 +52,8 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
     VLCMediaLibraryParentGroupTypeVideoLibrary,
     VLCMediaLibraryParentGroupTypeRecentlyAddedVideos,
     VLCMediaLibraryParentGroupTypeRecentlyAddedAudios,
+    VLCMediaLibraryParentGroupTypeFavoriteAudios,
+    VLCMediaLibraryParentGroupTypeMostPlayedAudios,
     VLCMediaLibraryParentGroupTypeAllFavorites, // This should be last
 };
 
@@ -148,6 +149,14 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 @end
 
+// Media library items that can be browsed as containers, including when empty.
+@protocol VLCMediaLibraryContainerItem <VLCMediaLibraryItemProtocol>
+
+@property (readonly) NSNotificationName containerUpdatedNotification;
+@property (readonly) NSNotificationName containerDeletedNotification;
+
+@end
+
 // Base abstract class with common implementations of properties used by media library items.
 // Do not use directly -- subclass to create new media library item types.
 @interface VLCAbstractMediaLibraryItem : NSObject<VLCMediaLibraryItemProtocol>
@@ -176,7 +185,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 #pragma mark - Media library classes
 
-@interface VLCMediaLibraryArtist : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol>
+@interface VLCMediaLibraryArtist : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol, VLCMediaLibraryContainerItem>
 
 + (nullable instancetype)artistWithID:(int64_t)artistID;
 - (instancetype)initWithArtist:(struct vlc_ml_artist_t *)p_artist;
@@ -190,7 +199,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 @end
 
-@interface VLCMediaLibraryAlbum : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol>
+@interface VLCMediaLibraryAlbum : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol, VLCMediaLibraryContainerItem>
 
 + (nullable instancetype)albumWithID:(int64_t)albumID;
 - (instancetype)initWithAlbum:(struct vlc_ml_album_t *)p_album;
@@ -206,7 +215,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 @end
 
-@interface VLCMediaLibraryGenre : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol>
+@interface VLCMediaLibraryGenre : VLCAbstractMediaLibraryAudioGroup<VLCMediaLibraryAudioGroupProtocol, VLCMediaLibraryContainerItem>
 
 + (nullable instancetype)genreWithID:(int64_t)genreID;
 - (instancetype)initWithGenre:(struct vlc_ml_genre_t *)p_genre;
@@ -215,7 +224,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 @end
 
-@interface VLCMediaLibraryShow : VLCAbstractMediaLibraryItem<VLCMediaLibraryItemProtocol>
+@interface VLCMediaLibraryShow : VLCAbstractMediaLibraryItem<VLCMediaLibraryContainerItem>
 
 + (nullable instancetype)showWithLibraryId:(int64_t)libraryId;
 - (instancetype)initWithShow:(struct vlc_ml_show_t *)p_show;
@@ -261,7 +270,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 @end
 
-@interface VLCMediaLibraryPlaylist : VLCAbstractMediaLibraryItem<VLCMediaLibraryItemProtocol>
+@interface VLCMediaLibraryPlaylist : VLCAbstractMediaLibraryItem<VLCMediaLibraryContainerItem>
 
 @property (readonly) NSString *MRL;
 
@@ -289,6 +298,7 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 
 - (void)removeMediaItemsAtPositions:(NSArray<NSNumber *> *)positions;
 - (BOOL)appendMediaItems:(NSArray<VLCMediaLibraryMediaItem *> *)mediaItems;
+- (void)updatePlaybackStateForCachedMediaItem:(VLCMediaLibraryMediaItem *)mediaItem;
 - (BOOL)renameTo:(NSString *)name;
 
 @end
@@ -301,6 +311,9 @@ typedef NS_ENUM(NSUInteger, VLCMediaLibraryParentGroupType) {
 - (nullable instancetype)initWithMediaItem:(struct vlc_ml_media_t *)mediaItem;
 - (nullable instancetype)initWithExternalURL:(nullable NSURL *)url;
 - (nullable instancetype)initWithStreamURL:(nullable NSURL *)url;
+- (void)updatePlaybackStateFromMediaItem:(VLCMediaLibraryMediaItem *)mediaItem;
+
+- (int)markAsUnplayed;
 
 @property (readonly) vlc_ml_media_type_t mediaType;
 @property (readonly) NSString *readableMediaType;

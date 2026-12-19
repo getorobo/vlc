@@ -26,6 +26,7 @@ NSString * const VLCLibraryWindowPreferencePrefix = @"VLCLibraryWindow";
 
 NSString * const VLCLibraryHomeLibraryViewModePreferenceKey = @"HomeLibraryViewMode";
 NSString * const VLCLibraryFavoritesLibraryViewModePreferenceKey = @"FavoritesLibraryViewMode";
+NSString * const VLCLibraryHistoryLibraryViewModePreferenceKey = @"HistoryLibraryViewMode";
 NSString * const VLCLibraryVideoLibraryViewModePreferenceKey = @"VideoLibraryViewMode";
 NSString * const VLCLibraryShowsLibraryViewModePreferenceKey = @"ShowsLibraryViewMode";
 NSString * const VLCLibraryMoviesLibraryViewModePreferenceKey = @"MoviesLibraryViewMode";
@@ -40,7 +41,6 @@ NSString * const VLCLibraryVideoOnlyPlaylistLibraryViewModePreferenceKey =
     @"VideoOnlyPlaylistLibraryViewMode";
 NSString * const VLCLibraryBrowseLibraryViewModePreferenceKey = @"BrowseLibraryViewMode";
 NSString * const VLCLibraryStreamLibraryViewModePreferenceKey = @"StreamLibraryViewMode";
-NSString * const VLCLibraryGroupsLibraryViewModePreferenceKey = @"GroupsLibraryViewMode";
 NSString * const VLCLibrarySearchLibraryViewModePreferenceKey = @"SearchLibraryViewMode";
 
 @implementation VLCLibraryWindowPersistentPreferences
@@ -109,6 +109,17 @@ static VLCLibraryWindowPersistentPreferences *sharedInstance = nil;
 {
     [self setLibraryWindowViewModePreferenceWithKey:VLCLibraryFavoritesLibraryViewModePreferenceKey
                                               value:favoritesLibraryViewMode];
+}
+
+- (VLCLibraryViewModeSegment)historyLibraryViewMode
+{
+    return [self libraryViewModePreferenceWithKey:VLCLibraryHistoryLibraryViewModePreferenceKey];
+}
+
+- (void)setHistoryLibraryViewMode:(VLCLibraryViewModeSegment)historyLibraryViewMode
+{
+    [self setLibraryWindowViewModePreferenceWithKey:VLCLibraryHistoryLibraryViewModePreferenceKey
+                                              value:historyLibraryViewMode];
 }
 
 - (VLCLibraryViewModeSegment)videoLibraryViewMode
@@ -242,17 +253,6 @@ static VLCLibraryWindowPersistentPreferences *sharedInstance = nil;
 {
     [self setLibraryWindowViewModePreferenceWithKey:VLCLibraryStreamLibraryViewModePreferenceKey
                                               value:streamLibraryViewMode];
-}
-
-- (VLCLibraryViewModeSegment)groupsLibraryViewMode
-{
-    return [self libraryViewModePreferenceWithKey:VLCLibraryGroupsLibraryViewModePreferenceKey];
-}
-
-- (void)setGroupsLibraryViewMode:(VLCLibraryViewModeSegment)groupsLibraryViewMode
-{
-    [self setLibraryWindowViewModePreferenceWithKey:VLCLibraryGroupsLibraryViewModePreferenceKey
-                                              value:groupsLibraryViewMode];
 }
 
 - (VLCLibraryViewModeSegment)searchLibraryViewMode

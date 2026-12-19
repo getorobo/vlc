@@ -25,6 +25,7 @@
 #include <QQuickItem>
 #include <QPointer>
 #include <QtQml/QQmlParserStatus>
+#include <QQmlEngine>
 
 #include "qt.hpp"
 #include "util/color_scheme_model.hpp"
@@ -35,7 +36,6 @@
 
 class SystemPalette;
 class ColorProperty;
-class ColorContextState;
 
 Q_MOC_INCLUDE("maininterface/mainctx.hpp")
 
@@ -102,6 +102,7 @@ private: \
 class SystemPalette : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_INTERFACES(QQmlParserStatus)
 public:
     Q_PROPERTY(MainCtx* ctx READ getCtx WRITE setCtx NOTIFY ctxChanged FINAL)
@@ -117,6 +118,7 @@ public:
     COLOR_DEFINITION(orange400, "#f89a06"); //FIXME name have been chosen randomly by me
     COLOR_DEFINITION(orange200, "#e29a06"); //FIXME name have been chosen randomly by me
 
+    COLOR_DEFINITION(darkGrey100, "#0F0F0F");
     COLOR_DEFINITION(darkGrey200, "#1E1E1E");
     COLOR_DEFINITION(darkGrey300, "#212121");
     COLOR_DEFINITION(darkGrey400, "#242424");
@@ -145,10 +147,10 @@ public:
     inline MainCtx* getCtx() const { return m_ctx; }
     bool hasCSDImage() const;
 
-    void setColor(ColorContext::ColorSet colorSet,  ColorContext::ColorSection section,
-                  ColorContext::ColorName name, ColorContext::ColorState state, QColor color);
-    QColor getColor(ColorContext::ColorSet colorSet,  ColorContext::ColorSection section,
-                    ColorContext::ColorName name, ColorContext::ColorState state) const;
+    void setColor(Theme::ColorSet colorSet,  Theme::ColorSection section,
+                  Theme::ColorName name, Theme::ColorState state, QColor color);
+    QColor getColor(Theme::ColorSet colorSet,  Theme::ColorSection section,
+                    Theme::ColorName name, Theme::ColorState state) const;
 
     void classBegin() override { }
     void componentComplete() override;

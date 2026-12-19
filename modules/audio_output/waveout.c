@@ -40,7 +40,28 @@
 #include <vlc_aout.h>
 #include <vlc_charset.h>              /* FromWide() */
 
-#include "windows_audio_common.h"
+#include "../demux/windows_audio_commons.h"
+
+#include <windows.h>
+#include <mmsystem.h>
+#include <mmreg.h>
+
+/*****************************************************************************
+ * DirectSound GUIDs.
+ * Defining them here allows us to get rid of the dxguid library during
+ * the linking stage.
+ *****************************************************************************/
+
+#define INITGUID /* Doesn't define the DEFINE_GUID as extern */
+#include <initguid.h>
+
+DEFINE_GUID( _KSDATAFORMAT_SUBTYPE_IEEE_FLOAT, WAVE_FORMAT_IEEE_FLOAT, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 );
+DEFINE_GUID( _KSDATAFORMAT_SUBTYPE_PCM, WAVE_FORMAT_PCM, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 );
+DEFINE_GUID( _KSDATAFORMAT_SUBTYPE_DOLBY_AC3_SPDIF, WAVE_FORMAT_DOLBY_AC3_SPDIF, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 );
+
+static const GUID __KSDATAFORMAT_SUBTYPE_IEEE_FLOAT = {WAVE_FORMAT_IEEE_FLOAT, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
+static const GUID __KSDATAFORMAT_SUBTYPE_PCM = {WAVE_FORMAT_PCM, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
+static const GUID __KSDATAFORMAT_SUBTYPE_DOLBY_AC3_SPDIF = {WAVE_FORMAT_DOLBY_AC3_SPDIF, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
 
 #define FRAME_SIZE 4096              /* The size is in samples, not in bytes */
 
@@ -55,6 +76,11 @@ static void Play         ( audio_output_t *, block_t *, vlc_tick_t );
  * notification_thread_t: waveOut event thread
  *****************************************************************************/
 
+#define FLOAT_TEXT N_("Use float32 output")
+#define FLOAT_LONGTEXT N_( \
+    "The option allows you to enable or disable the high-quality float32 " \
+    "audio output mode (which is not well supported by some soundcards)." )
+
 typedef struct aout_sys_t aout_sys_t;
 
 struct lkwavehdr
@@ -65,9 +91,9 @@ struct lkwavehdr
 
 /* local functions */
 static int OpenWaveOut   ( audio_output_t *, uint32_t,
-                           int, int, int, int, bool );
+                           vlc_fourcc_t, vlc_channel_mask, int, int, bool );
 static int OpenWaveOutPCM( audio_output_t *, uint32_t,
-                           vlc_fourcc_t*, int, int, int, bool );
+                           vlc_fourcc_t*, vlc_channel_mask, int, int, bool );
 static int PlayWaveOut   ( audio_output_t *, HWAVEOUT, struct lkwavehdr *,
                            block_t *, bool );
 
@@ -246,42 +272,19 @@ static int Start( audio_output_t *p_aout, audio_sample_format_t *restrict fmt )
         i_channels = ( i_channels < max_chan )? i_channels: max_chan;
         do
         {
-            switch(i_channels)
-            {
-                case 9:
-                    fmt->i_physical_channels = AOUT_CHANS_8_1;
-                    break;
-                case 8:
-                    fmt->i_physical_channels = AOUT_CHANS_7_1;
-                    break;
-                case 7:
-                    fmt->i_physical_channels = AOUT_CHANS_7_0;
-                    break;
-                case 6:
-                    fmt->i_physical_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
-                        | AOUT_CHAN_CENTER | AOUT_CHAN_REARLEFT
-                        | AOUT_CHAN_REARRIGHT | AOUT_CHAN_LFE;
-                    break;
-                case 5:
-                    fmt->i_physical_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
-                        | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT
-                        | AOUT_CHAN_LFE;
-                    break;
-                case 4:
-                    fmt->i_physical_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
-                        | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT;
-                    break;
-                case 3:
-                    fmt->i_physical_channels = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT
-                        | AOUT_CHAN_LFE;
-                    break;
-                case 2:
-                    fmt->i_physical_channels = AOUT_CHANS_STEREO;
-                    break;
-                case 1:
-                default:
-                    fmt->i_physical_channels = AOUT_CHAN_CENTER;
-            }
+            static const vlc_channel_mask wav_chans_map[1 + 9] = {
+                AOUT_CHANS_MONO,
+                AOUT_CHANS_MONO,
+                AOUT_CHANS_STEREO,
+                AOUT_CHANS_2_1,
+                AOUT_CHANS_4_0,
+                AOUT_CHANS_4_1,
+                AOUT_CHANS_5_1,
+                AOUT_CHANS_7_0,
+                AOUT_CHANS_7_1,
+                AOUT_CHANS_8_1,
+            };
+            fmt->i_physical_channels = wav_chans_map[i_channels];
             msg_Dbg( p_aout, "Trying %d channels", i_channels );
         }
         while( ( OpenWaveOutPCM( p_aout, devid, &fmt->i_format,
@@ -411,8 +414,8 @@ static void Stop( audio_output_t *p_aout )
 /*****************************************************************************
  * OpenWaveOut: open the waveout sound device
  ****************************************************************************/
-static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_format,
-                        int i_channels, int i_nb_channels, int i_rate,
+static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, vlc_fourcc_t i_format,
+                        vlc_channel_mask i_channels, int i_nb_channels, int i_rate,
                         bool b_probe )
 {
     MMRESULT result;
@@ -422,17 +425,12 @@ static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_form
 
 #define waveformat sys->waveformat
 
-    waveformat.dwChannelMask = 0;
-    for( unsigned i = 0; pi_vlc_chan_order_wg4[i]; i++ )
-        if( i_channels & pi_vlc_chan_order_wg4[i] )
-            waveformat.dwChannelMask |= pi_channels_in[i];
-
     switch( i_format )
     {
     case VLC_CODEC_SPDIFL:
         i_nb_channels = 2;
         /* To prevent channel re-ordering */
-        waveformat.dwChannelMask = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
+        i_channels = AOUT_CHANS_STEREO;
         waveformat.Format.wBitsPerSample = 16;
         waveformat.Samples.wValidBitsPerSample =
             waveformat.Format.wBitsPerSample;
@@ -456,6 +454,8 @@ static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_form
         waveformat.SubFormat = __KSDATAFORMAT_SUBTYPE_PCM;
         break;
     }
+
+    waveformat.dwChannelMask = VLCToWindowsSpeakers( i_channels );
 
     waveformat.Format.nChannels = i_nb_channels;
     waveformat.Format.nSamplesPerSec = i_rate;
@@ -496,7 +496,7 @@ static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_form
                  waveformat.Samples.wValidBitsPerSample);
         msg_Dbg( p_aout,"waveformat.Samples.wSamplesPerBlock = %d",
                  waveformat.Samples.wSamplesPerBlock);
-        msg_Dbg( p_aout,"waveformat.dwChannelMask          = %lu",
+        msg_Dbg( p_aout,"waveformat.dwChannelMask          = %" PRIu32,
                  waveformat.dwChannelMask);
     }
 
@@ -522,8 +522,8 @@ static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_form
     }
 
     sys->chans_to_reorder =
-        aout_CheckChannelReorder( pi_channels_in, pi_channels_out,
-                                  waveformat.dwChannelMask,
+        aout_CheckChannelReorder( NULL, vlc_wave_channel_order,
+                                  i_channels,
                                   sys->chan_table );
     if( sys->chans_to_reorder )
         msg_Dbg( p_aout, "channel reordering needed" );
@@ -540,7 +540,7 @@ static int OpenWaveOut( audio_output_t *p_aout, uint32_t i_device_id, int i_form
  ****************************************************************************/
 static int OpenWaveOutPCM( audio_output_t *p_aout, uint32_t i_device_id,
                            vlc_fourcc_t *i_format,
-                           int i_channels, int i_nb_channels, int i_rate,
+                           vlc_channel_mask i_channels, int i_nb_channels, int i_rate,
                            bool b_probe )
 {
     bool b_use_float32 = var_CreateGetBool( p_aout, "waveout-float32");

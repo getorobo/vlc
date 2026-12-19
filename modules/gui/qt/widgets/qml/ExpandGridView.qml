@@ -22,7 +22,6 @@ import QtQuick.Window
 
 import QtQml.Models
 
-
 import VLC.MainInterface
 import VLC.Style
 import VLC.Util
@@ -790,11 +789,7 @@ FocusScope {
 
     // Children
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.View
-    }
-
+    Theme.colorSet: Theme.View
 
     Flickable {
         id: flickable
@@ -803,8 +798,7 @@ FocusScope {
 
         boundsBehavior: Flickable.StopAtBounds
 
-        pixelAligned: (MainCtx.qtVersion() >= MainCtx.qtVersionCheck(6, 2, 5)) // QTBUG-103996
-                      && (Screen.pixelDensity >= VLCStyle.highPixelDensityThreshold) // no need for sub-pixel alignment with high pixel density
+        pixelAligned: (Screen.pixelDensity >= VLCStyle.highPixelDensityThreshold) // no need for sub-pixel alignment with high pixel density
 
         T.ScrollBar.vertical: ScrollBarExt {
             id: flickableScrollBar

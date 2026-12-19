@@ -205,14 +205,12 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
         {
             qcAccent = QColor( isDark ? "#FF8800" : "#FF610A" );
         }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         else if (!strcmp(accentColor, "system"))
         {
             assert(qApp);
             const auto palette = qApp->palette();
             qcAccent = palette.color(QPalette::Normal, QPalette::Accent);
         }
-#endif
         else
         {
             qcAccent = QColor(accentColor);
@@ -284,7 +282,19 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
         auto CS = VQTC_SET_TOOL_BUTTON;
         setGtkColorSetBg(obj, CS, VQTC_NAME_PRIMARY, TOOLBUTTON_SELECTOR);
         setGtkColorSetFg(obj, CS, VQTC_NAME_PRIMARY, TOOLBUTTON_SELECTOR);
-        setGtkColorSetBorder(obj, CS, TOOLBUTTON_SELECTOR);
+
+        GdkRGBA toolButtonHover = isDark ? GdkRGBA{1.0, 1.0, 1.0, 0.08}
+                                         : GdkRGBA{0.0, 0.0, 0.0, 0.08};
+        GdkRGBA toolButtonPressed{0.0, 0.0, 0.0, 0.15};
+        GdkRGBA toolButtonNormal = toolButtonHover;
+        toolButtonNormal.alpha = 0.05;
+        setGtkColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_NORMAL, toolButtonNormal);
+        setGtkColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_HOVERED, toolButtonHover);
+        setGtkColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_PRESSED, toolButtonPressed);
+
+        GdkRGBA toolbuttonborder = GetBorderColor(TOOLBUTTON_SELECTOR);
+        toolbuttonborder.alpha = 0.0;
+        setGtkColor(obj, CS, VQTC_SECTION_DECORATION, VQTC_NAME_BORDER, VQTC_STATE_NORMAL, toolbuttonborder);
 
         setGtkColorSetBg(obj, CS, VQTC_NAME_NEGATIVE, TOOLBUTTON_SELECTOR ".error.destructive-action");
         setGtkColorSetFg(obj, CS, VQTC_NAME_NEGATIVE, TOOLBUTTON_SELECTOR ".error.destructive-action");
@@ -308,12 +318,21 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
         setGtkColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_NORMAL, tabButtonNormalBg);
     }
 
-#define BUTTON_STANDARD_SELECTOR VIEW_SELECTOR " GtkButton#button.flat"
+#define BUTTON_STANDARD_SELECTOR VIEW_SELECTOR " GtkButton#button"
     {
         auto CS = VQTC_SET_BUTTON_STANDARD;
         setGtkColorSetBg(obj, CS, VQTC_NAME_PRIMARY, BUTTON_STANDARD_SELECTOR);
         setGtkColorSetFg(obj, CS, VQTC_NAME_PRIMARY, BUTTON_STANDARD_SELECTOR);
         setGtkColorSetBorder(obj, CS, BUTTON_STANDARD_SELECTOR);
+
+        setGtkColorSetBg(obj, CS, VQTC_NAME_NEGATIVE, BUTTON_STANDARD_SELECTOR ".destructive-action");
+        setGtkColorSetFg(obj, CS, VQTC_NAME_NEGATIVE, BUTTON_STANDARD_SELECTOR ".destructive-action");
+
+        setGtkColorSetBg(obj, CS, VQTC_NAME_NEUTRAL, BUTTON_STANDARD_SELECTOR ".warning");
+        setGtkColorSetFg(obj, CS, VQTC_NAME_NEUTRAL, BUTTON_STANDARD_SELECTOR ".warning");
+
+        setGtkColorSetBg(obj, CS, VQTC_NAME_POSITIVE, BUTTON_STANDARD_SELECTOR ".suggested-action");
+        setGtkColorSetFg(obj, CS, VQTC_NAME_POSITIVE, BUTTON_STANDARD_SELECTOR ".suggested-action");
     }
 
 #define BUTTON_ACCENT_SELECTOR VIEW_SELECTOR " GtkButton#button.suggested-action"

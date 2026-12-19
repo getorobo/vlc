@@ -48,10 +48,10 @@
 
 @implementation VLCRemoteControlService
 
-static inline NSArray * RemoteCommandCenterCommandsToHandle()
+static inline NSArray<MPRemoteCommand *> *RemoteCommandCenterCommandsToHandle()
 {
     MPRemoteCommandCenter *cc = [MPRemoteCommandCenter sharedCommandCenter];
-    NSMutableArray *commands = [NSMutableArray arrayWithObjects:
+    NSMutableArray<MPRemoteCommand *> *commands = [NSMutableArray arrayWithObjects:
                                 cc.playCommand,
                                 cc.pauseCommand,
                                 cc.stopCommand,
@@ -131,7 +131,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
 {
     MPNowPlayingInfoCenter *nowPlayingInfoCenter = [MPNowPlayingInfoCenter defaultCenter];
 
-    NSMutableDictionary *currentlyPlayingTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
+    NSMutableDictionary<NSString *, id> *currentlyPlayingTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
     [self setTimeInformationForDictionary:currentlyPlayingTrackInfo];
 
     nowPlayingInfoCenter.nowPlayingInfo = currentlyPlayingTrackInfo;
@@ -141,7 +141,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
 {
     MPNowPlayingInfoCenter *nowPlayingInfoCenter = [MPNowPlayingInfoCenter defaultCenter];
 
-    NSMutableDictionary *currentlyPlayingTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
+    NSMutableDictionary<NSString *, id> *currentlyPlayingTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
     [self setRateInformationForDictionary:currentlyPlayingTrackInfo];
 
     nowPlayingInfoCenter.nowPlayingInfo = currentlyPlayingTrackInfo;
@@ -151,7 +151,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
 {
     VLCInputItem * const inputItem = _playerController.currentMedia;
 
-    NSMutableDictionary * const currentlyPlayingTrackInfo = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, id> * const currentlyPlayingTrackInfo = [NSMutableDictionary dictionary];
     [self setTimeInformationForDictionary:currentlyPlayingTrackInfo];
     [self setRateInformationForDictionary:currentlyPlayingTrackInfo];
 
@@ -164,8 +164,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
     currentlyPlayingTrackInfo[MPMediaItemPropertyPlaybackDuration] = @(SEC_FROM_VLC_TICK(duration));
     currentlyPlayingTrackInfo[MPNowPlayingInfoPropertyIsLiveStream] = @(duration <= 0);
 
-    NSURL * const artworkURL = inputItem.artworkURL;
-    if (artworkURL) {
+    if (inputItem) {
         NSImage * const coverArtImage = NSImage.VLCNoArtImage;
         if (coverArtImage) {
             MPMediaItemArtwork * const mpartwork = [[MPMediaItemArtwork alloc] initWithBoundsSize:coverArtImage.size
@@ -178,7 +177,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
 
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = currentlyPlayingTrackInfo;
 
-    if (artworkURL) {
+    if (inputItem) {
         __weak typeof(self) weakSelf = self;
         [VLCLibraryImageCache thumbnailForInputItem:inputItem
                                      withCompletion:^(NSImage * const coverArtImage) {
@@ -192,14 +191,14 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
                 return coverArtImage;
             }];
             MPNowPlayingInfoCenter * const nowPlayingInfoCenter = MPNowPlayingInfoCenter.defaultCenter;
-            NSMutableDictionary * const updatedTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
+            NSMutableDictionary<NSString *, id> * const updatedTrackInfo = [nowPlayingInfoCenter.nowPlayingInfo mutableCopy];
             updatedTrackInfo[MPMediaItemPropertyArtwork] = mpartwork;
             nowPlayingInfoCenter.nowPlayingInfo = updatedTrackInfo;
         }];
     }
 }
 
-- (void)setTimeInformationForDictionary:(NSMutableDictionary *)dictionary
+- (void)setTimeInformationForDictionary:(NSMutableDictionary<NSString *, id> *)dictionary
 {
     /* we don't set the duration here because this would add a dependency on the input item
      * additionally, when duration changes, the metadata callback is triggered anyway */
@@ -207,7 +206,7 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
     dictionary[MPNowPlayingInfoPropertyPlaybackProgress] = @([_playerController position]);
 }
 
-- (void)setRateInformationForDictionary:(NSMutableDictionary *)dictionary
+- (void)setRateInformationForDictionary:(NSMutableDictionary<NSString *, id> *)dictionary
 {
     dictionary[MPNowPlayingInfoPropertyPlaybackRate] = @([_playerController playbackRate]);
 }
@@ -249,7 +248,11 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
     MPRemoteCommandCenter *cc = [MPRemoteCommandCenter sharedCommandCenter];
 
     if (event.command == cc.playCommand) {
-        return [_playQueueController startPlayQueue] ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
+        if (_playerController.playerState == VLC_PLAYER_STATE_PAUSED) {
+            [_playQueueController resumePlayback];
+            return MPRemoteCommandHandlerStatusSuccess;
+        }
+        return [_playQueueController startPlayQueue] == VLC_SUCCESS ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
     }
     if (event.command == cc.pauseCommand) {
         [_playQueueController pausePlayback];
@@ -264,10 +267,10 @@ static inline NSArray * RemoteCommandCenterCommandsToHandle()
         return MPRemoteCommandHandlerStatusSuccess;
     }
     if (event.command == cc.nextTrackCommand) {
-        return [_playQueueController playNextItem] ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusCommandFailed;
+        return [_playQueueController playNextItem] == VLC_SUCCESS ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusCommandFailed;
     }
     if (event.command == cc.previousTrackCommand) {
-        return [_playQueueController playPreviousItem] ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusCommandFailed;
+        return [_playQueueController playPreviousItem] == VLC_SUCCESS ? MPRemoteCommandHandlerStatusSuccess : MPRemoteCommandHandlerStatusCommandFailed;
     }
     if (event.command == cc.skipForwardCommand) {
         [_playerController jumpForwardMedium];

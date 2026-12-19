@@ -126,6 +126,11 @@ NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollect
     return 26.;
 }
 
++ (const CGFloat)smallIconButtonSize
+{
+    return 28.;
+}
+
 + (const CGFloat)largeIconContainerSize
 {
     return 40.;
@@ -380,6 +385,11 @@ NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollect
     return 0;
 }
 
++ (const CGFloat)libraryToolbarSectionTitleMaximumWidth
+{
+    return 240.;
+}
+
 + (const NSEdgeInsets)libraryViewScrollViewContentInsets
 {
     const CGFloat toolbarHeight = VLCUIUnits.libraryWindowContentSafeTopInset;
@@ -483,6 +493,31 @@ NSString * const VLCLibraryCollectionViewItemAdjustmentKey = @"VLCLibraryCollect
 + (const CGFloat)smallPlaybackControlButtonSize
 {
     return 32.;
+}
+
++ (const CGFloat)playbackSettingsPopoverControlColumnWidth
+{
+    return self.smallSpacing * 57.;
+}
+
++ (const CGFloat)playbackSettingsPopoverMinimumContentWidth
+{
+    return self.smallSpacing * 75.;
+}
+
++ (const CGFloat)bookmarksPopoverRowHeight
+{
+    return self.extraLargeSpacing;
+}
+
++ (const CGFloat)bookmarksPopoverNameColumnWidth
+{
+    return self.smallSpacing * 55.;
+}
+
++ (const CGFloat)bookmarksPopoverTimeColumnWidth
+{
+    return self.smallSpacing * 19.;
 }
 
 + (const CGFloat)sliderTickThickness

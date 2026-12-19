@@ -20,8 +20,8 @@ DATE := $(shell date +%Y%m%d)
 VPATH := $(TARBALLS)
 
 # Default Qt version
-QTBASE_VERSION_MAJOR := 6.8
-QTBASE_VERSION := $(QTBASE_VERSION_MAJOR).3
+QTBASE_VERSION_MAJOR := 6.12
+QTBASE_VERSION := $(QTBASE_VERSION_MAJOR).1
 
 # Common download locations
 GNU ?= https://ftpmirror.gnu.org/gnu
@@ -32,7 +32,7 @@ VIDEOLAN_GIT := https://code.videolan.org
 GITHUB := https://github.com
 GOOGLE_CODE := https://storage.googleapis.com/google-code-archive-downloads/v2/code.google.com
 GNUGPG := https://www.gnupg.org/ftp/gcrypt
-QT := https://download.qt.io/archive/qt/$(QTBASE_VERSION_MAJOR)
+QT := https://download.qt.io/official_releases/qt/$(QTBASE_VERSION_MAJOR)
 XIPH := https://ftp.osuosl.org/pub/xiph/releases
 XORG := https://www.x.org/releases/individual
 
@@ -668,7 +668,7 @@ else
 endif
 QT_HOST_PATH := -DQT_HOST_PATH=$(QT_HOST_PREFIX) -DQT_HOST_PATH_CMAKE_DIR=$(QT_HOST_LIBS)/cmake
 endif
-QT_CMAKE_CONFIG := -DCMAKE_TOOLCHAIN_FILE=$(PREFIX)/lib/cmake/Qt6/qt.toolchain.cmake $(QT_HOST_PATH) --log-level=STATUS
+QT_CMAKE_CONFIG := -DCMAKE_TOOLCHAIN_FILE=$(PREFIX)/lib/cmake/Qt6/qt.toolchain.cmake $(QT_HOST_PATH) -DQT_GENERATE_SBOM=OFF --log-level=STATUS
 ifdef QT_USES_SYSTEM_TOOLS
 # We checked the versions match, assume we know what we're going
 QT_CMAKE_CONFIG += -DQT_NO_PACKAGE_VERSION_CHECK=TRUE
@@ -770,7 +770,7 @@ prebuilt: vlc-contrib-$(HOST)-latest.tar.zst
 	$(RM) -r $(PREFIX)
 	$(UNPACK)
 	mv $(HOST) $(PREFIX)
-	cd $(PREFIX) && $(abspath $(SRC))/change_prefix.sh
+	cd $(PREFIX) && $(abspath $(SRC))/change_prefix.sh "" "$(or $(QT_HOST_PREFIX),$(BUILDPREFIX))"
 	# Regenerate the machine file with local tool paths, without rebuilding dependencies.
 	install -d "$(PREFIX)/share/meson/$(CROSS_OR_NATIVE)"
 	PREFIX="$(PREFIX)" \
@@ -787,7 +787,7 @@ package: install
 	cd tmp/$(notdir $(PREFIX)); \
 		cd share; rm -Rf man doc gtk-doc info lua projectM; cd ..; \
 		rm -Rf man sbin etc lib/lua lib/sidplay
-	cd tmp/$(notdir $(PREFIX)) && $(abspath $(SRC))/change_prefix.sh $(PREFIX)
+	cd tmp/$(notdir $(PREFIX)) && $(abspath $(SRC))/change_prefix.sh "$(PREFIX)" "$(or $(QT_HOST_PREFIX),$(BUILDPREFIX))"
 ifneq ($(notdir $(PREFIX)),$(HOST))
 	(cd tmp && mv $(notdir $(PREFIX)) $(HOST))
 endif

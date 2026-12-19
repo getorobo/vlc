@@ -23,6 +23,7 @@
 #include <QColor>
 #include <QMatrix4x4>
 #include <QSGRenderNode>
+#include <QQmlEngine>
 
 // WARNING: Do not use QSGTransformNode here with preprocess, Qt does not
 //          necessarily call preprocess when the combined matrix changes!
@@ -32,11 +33,8 @@ public:
     explicit MatrixChangeObserverNode(const std::function<void(const QMatrix4x4&)>& callback)
         : m_callback(callback) { }
 
-    // Use prepare(), because matrix() returns dangling pointer when render() is called from Qt 6.2 to 6.5 (QTBUG-97589):
-    void prepare() override
+    void render(const RenderState *) override
     {
-        QSGRenderNode::prepare(); // The documentation says that the default implementation is empty, but still call it just in case.
-
         assert(matrix());
         const QMatrix4x4 m = *matrix(); // matrix() is the combined matrix here
         if (m_lastCombinedMatrix != m)
@@ -44,11 +42,6 @@ public:
             m_callback(m);
             m_lastCombinedMatrix = m;
         }
-    }
-
-    void render(const RenderState *) override
-    {
-        // We do not render anything in this node.
     }
 
     RenderingFlags flags() const override
@@ -64,6 +57,7 @@ private:
 class ViewBlockingRectangle : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QColor color MEMBER m_color NOTIFY colorChanged FINAL)
     Q_PROPERTY(bool renderingEnabled MEMBER m_renderingEnabled WRITE setRenderingEnabled NOTIFY renderingEnabledChanged FINAL)

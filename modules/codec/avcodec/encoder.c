@@ -149,35 +149,10 @@ typedef struct
 } encoder_sys_t;
 
 
-/* Taken from audio.c*/
-static const uint64_t pi_channels_map[][2] =
-{
-    { AV_CH_FRONT_LEFT,        AOUT_CHAN_LEFT },
-    { AV_CH_FRONT_RIGHT,       AOUT_CHAN_RIGHT },
-    { AV_CH_FRONT_CENTER,      AOUT_CHAN_CENTER },
-    { AV_CH_LOW_FREQUENCY,     AOUT_CHAN_LFE },
-    { AV_CH_BACK_LEFT,         AOUT_CHAN_REARLEFT },
-    { AV_CH_BACK_RIGHT,        AOUT_CHAN_REARRIGHT },
-    { AV_CH_FRONT_LEFT_OF_CENTER, 0 },
-    { AV_CH_FRONT_RIGHT_OF_CENTER, 0 },
-    { AV_CH_BACK_CENTER,       AOUT_CHAN_REARCENTER },
-    { AV_CH_SIDE_LEFT,         AOUT_CHAN_MIDDLELEFT },
-    { AV_CH_SIDE_RIGHT,        AOUT_CHAN_MIDDLERIGHT },
-    { AV_CH_TOP_CENTER,        0 },
-    { AV_CH_TOP_FRONT_LEFT,    0 },
-    { AV_CH_TOP_FRONT_CENTER,  0 },
-    { AV_CH_TOP_FRONT_RIGHT,   0 },
-    { AV_CH_TOP_BACK_LEFT,     0 },
-    { AV_CH_TOP_BACK_CENTER,   0 },
-    { AV_CH_TOP_BACK_RIGHT,    0 },
-    { AV_CH_STEREO_LEFT,       0 },
-    { AV_CH_STEREO_RIGHT,      0 },
-};
-
 #if !API_CHANNEL_LAYOUT_STRUCT
 static const uint32_t channel_mask[][2] = {
     {0,0},
-    {AOUT_CHAN_CENTER, AV_CH_LAYOUT_MONO},
+    {AOUT_CHANS_MONO, AV_CH_LAYOUT_MONO},
     {AOUT_CHANS_STEREO, AV_CH_LAYOUT_STEREO},
     {AOUT_CHANS_2_1, AV_CH_LAYOUT_2POINT1},
     {AOUT_CHANS_4_0, AV_CH_LAYOUT_4POINT0},
@@ -801,8 +776,8 @@ int InitVideoEnc( vlc_object_t *p_this )
         /* Create channel layout for avcodec
          * Copied from audio.c
          */
-        uint32_t pi_order_dst[AOUT_CHAN_MAX] = { 0 };
-        uint32_t order_mask = 0;
+        uint32_t pi_order_dst[AOUT_CHAN_MAX + 1] = { 0 };
+        vlc_channel_mask order_mask = 0;
         int i_channels_src = 0;
 
         msg_Dbg( p_enc, "Creating channel order for reordering");
@@ -816,11 +791,11 @@ int InitVideoEnc( vlc_object_t *p_this )
 #endif
         for( unsigned i = 0; i < ARRAY_SIZE(pi_channels_map); i++ )
         {
-            if( channel_mask & pi_channels_map[i][0] )
+            if( channel_mask & pi_channels_map[i].lavc_channel )
             {
-                msg_Dbg( p_enc, "%d %"PRIx64" mapped to %"PRIx64"", i_channels_src, pi_channels_map[i][0], pi_channels_map[i][1]);
-                pi_order_dst[i_channels_src++] = pi_channels_map[i][1];
-                order_mask |= pi_channels_map[i][1];
+                msg_Dbg( p_enc, "%d %"PRIx64" mapped to %u", i_channels_src, pi_channels_map[i].lavc_channel, pi_channels_map[i].vlc_channel);
+                pi_order_dst[i_channels_src++] = pi_channels_map[i].vlc_channel;
+                order_mask |= pi_channels_map[i].vlc_channel;
             }
         }
         if( i_channels_src != p_enc->fmt_out.audio.i_channels )

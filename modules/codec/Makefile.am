@@ -351,7 +351,11 @@ libvideotoolbox_plugin_la_SOURCES = codec/videotoolbox/decoder.c \
                                     codec/videotoolbox/vp9_repack.c \
                                     codec/videotoolbox/vp9_repack.h \
                                     packetizer/vp9_frame.c \
-                                    packetizer/vp9_frame.h
+                                    packetizer/vp9_frame.h \
+                                    packetizer/prores_frame.c \
+                                    packetizer/prores_frame.h \
+                                    packetizer/av1_obu.c \
+                                    packetizer/av1_obu.h
 libvideotoolbox_plugin_la_CPPFLAGS = $(AM_CPPFLAGS) # Trigger MODULE_NAME declaration
 libvideotoolbox_plugin_la_LIBADD = libchroma_copy.la libvlc_hxxxhelper.la libvlc_vtutils.la
 libvideotoolbox_plugin_la_LDFLAGS = $(AM_LDFLAGS) -Wl,-framework,CoreFoundation -Wl,-framework,VideoToolbox -Wl,-framework,CoreMedia -Wl,-framework,CoreVideo -Wl,-framework,Metal
@@ -404,6 +408,11 @@ if MERGE_FFMPEG
 libavcodec_plugin_la_SOURCES += demux/avformat/demux.c access/avio.c packetizer/avparser.c
 libavcodec_plugin_la_CFLAGS += $(AVFORMAT_CFLAGS) $(AVUTIL_CFLAGS)
 libavcodec_plugin_la_LIBADD += $(AVFORMAT_LIBS) $(AVUTIL_LIBS) $(LIBM)
+if HAVE_SWRESAMPLE
+libavcodec_plugin_la_SOURCES += audio_filter/channel_mixer/swresample.c audio_filter/channel_mixer/swresample.h
+libavcodec_plugin_la_CFLAGS += $(SWRESAMPLE_CFLAGS) -DHAS_SWRESAMPLE
+libavcodec_plugin_la_LIBADD += $(SWRESAMPLE_LIBS)
+endif
 if ENABLE_SOUT
 libavcodec_plugin_la_SOURCES += demux/avformat/mux.c
 endif
@@ -500,7 +509,8 @@ libomxil_plugin_la_LDFLAGS = $(AM_LDFLAGS) $(codec_RPATH)
 libmediacodec_plugin_la_CPPFLAGS = $(AM_CPPFLAGS) -I$(srcdir)/codec/omxil
 libmediacodec_plugin_la_SOURCES = codec/omxil/mediacodec.c codec/omxil/mediacodec.h \
 	codec/omxil/mediacodec_jni.c codec/omxil/mediacodec_ndk.c codec/omxil/utils.c \
-	codec/omxil/omxil_utils.h codec/omxil/qcom.c codec/omxil/qcom.h
+	codec/omxil/omxil_utils.h codec/omxil/qcom.c codec/omxil/qcom.h \
+	packetizer/av1_obu.c packetizer/av1_obu.h
 libmediacodec_plugin_la_LIBADD = libchroma_copy.la libvlc_hxxxhelper.la \
 	libandroid_utils.la $(LIBDL) $(GLES2_LIBS) $(EGL_LIBS) -lmediandk
 codec_PLUGINS += $(LTLIBomxil)

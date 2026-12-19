@@ -238,7 +238,7 @@ bool QSGTextureView::resetState()
 
         // Testing `QRhiTexture::flags()` with `QRhiTexture::MipMapped` would make more sense, as that is expected to
         // actually reflect if the underlying native texture actually has mip maps. But this should be okay also as
-        // RHI stuff are still semi-public as of Qt 6.9, and private before Qt 6.6 (we are supporting Qt 6.2).
+        // RHI stuff are still semi-public as of Qt 6.8 (minimum version we support).
         if (m_texture->hasMipmaps())
         {
             if (const auto newMipmapFiltering = m_texture->mipmapFiltering(); mipmapFiltering() != newMipmapFiltering)

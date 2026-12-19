@@ -22,8 +22,11 @@
 
 #import "VLCLibraryWindowToolbarDelegate.h"
 
+#import "extensions/NSAnimationContext+VLCAdditions.h"
 #import "extensions/NSString+Helpers.h"
 
+#import "library/VLCLibraryController.h"
+#import "library/VLCLibraryPage.h"
 #import "library/VLCLibraryWindow.h"
 #import "library/VLCLibraryWindowSidebarRootViewController.h"
 #import "library/VLCLibraryWindowSplitViewController.h"
@@ -33,10 +36,60 @@
 #import "menus/VLCMainMenu.h"
 #import "menus/renderers/VLCRendererMenuController.h"
 
+#import "views/VLCUIUnits.h"
+
 NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier = 
     @"VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier";
 
+static NSString * const VLCLibraryWindowClearHistoryToolbarItemIdentifier =
+    @"VLCLibraryWindowClearHistoryToolbarItemIdentifier";
+
+static NSString * const VLCLibraryWindowSectionTitleToolbarItemIdentifier =
+    @"VLCLibraryWindowSectionTitleToolbarItemIdentifier";
+
+static CGFloat ViewTopInWindow(NSView *view)
+{
+    const NSRect bounds = view.bounds;
+    const CGFloat top = view.isFlipped ? NSMinY(bounds) : NSMaxY(bounds);
+    return [view convertPoint:NSMakePoint(NSMinX(bounds), top) toView:nil].y;
+}
+
+static BOOL IsContentScrolled(NSView *view)
+{
+    if (view.hidden) {
+        return NO;
+    }
+
+    if ([view isKindOfClass:NSScrollView.class]) {
+        NSScrollView * const scrollView = (NSScrollView *)view;
+        NSView * const documentView = scrollView.documentView;
+        if (documentView == nil || documentView.hidden) {
+            return NO;
+        }
+
+        NSClipView * const clipView = scrollView.contentView;
+        const CGFloat documentTop = ViewTopInWindow(documentView);
+        const CGFloat restingTop = ViewTopInWindow(clipView) - clipView.contentInsets.top;
+        return documentTop > restingTop;
+    }
+
+    for (NSView * const subview in view.subviews) {
+        if (IsContentScrolled(subview)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 @implementation VLCLibraryWindowToolbarDelegate
+{
+    NSToolbarItem *_clearHistoryToolbarItem;
+    NSToolbarItem *_sectionTitleToolbarItem;
+    VLCLibraryPage *_sectionPage;
+    NSString *_sectionTitle;
+    NSUInteger _sectionTitleAnimationGeneration;
+    BOOL _sectionTitleVisible;
+}
 
 #pragma mark - XIB handling
 
@@ -68,6 +121,10 @@ NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier =
                            selector:@selector(renderersChanged:)
                                name:VLCRendererRemovedNotification
                              object:nil];
+    [notificationCenter addObserver:self
+                           selector:@selector(scrollBoundsChanged:)
+                               name:NSViewBoundsDidChangeNotification
+                             object:nil];
 
     self.libraryViewModeToolbarItem.toolTip = _NS("Grid View or List View");
     self.sortOrderToolbarItem.toolTip = _NS("Select Sorting Mode");
@@ -94,16 +151,206 @@ NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier =
      itemForItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
  willBeInsertedIntoToolbar:(BOOL)flag
 {
+    if ([itemIdentifier isEqualToString:VLCLibraryWindowClearHistoryToolbarItemIdentifier]) {
+        return [self clearHistoryToolbarItem];
+    }
+    if ([itemIdentifier isEqualToString:VLCLibraryWindowSectionTitleToolbarItemIdentifier]) {
+        return _sectionTitleToolbarItem;
+    }
     if ([itemIdentifier isEqualToString:VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier]) {
         if (@available(macOS 11.0, *)) {
             return [NSTrackingSeparatorToolbarItem
                     trackingSeparatorToolbarItemWithIdentifier:itemIdentifier
-                    splitView:self.libraryWindow.mainSplitView
-                    dividerIndex:VLCLibraryWindowNavigationSidebarSplitViewDividerIndex];
+                                                     splitView:self.libraryWindow.mainSplitView
+                                                  dividerIndex:VLCLibraryWindowNavigationSidebarSplitViewDividerIndex];
         }
     }
 
     return nil;
+}
+
+#pragma mark - section title
+
+- (void)updateSectionTitle:(NSString *)title page:(VLCLibraryPage *)page
+{
+    if (page.view != _sectionPage.view) {
+        [self hideSectionTitleImmediately];
+    }
+    _sectionTitle = [title copy];
+    _sectionPage = page;
+    [self updateSectionTitleVisibility];
+
+    if (page != nil) {
+        // Some sections select their visible scroll view after installing the page.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateSectionTitleVisibility];
+        });
+    }
+}
+
+- (void)scrollBoundsChanged:(NSNotification *)notification
+{
+    NSView * const view = notification.object;
+    NSView * const contentView = _sectionPage.view;
+    if (contentView != nil &&
+        [view isKindOfClass:NSClipView.class] &&
+        [view isDescendantOf:contentView]) {
+        [self updateSectionTitleVisibility];
+    }
+}
+
+- (void)hideSectionTitleImmediately
+{
+    _sectionTitleVisible = NO;
+    ++_sectionTitleAnimationGeneration;
+    if (_sectionTitleToolbarItem != nil) {
+        [self hideToolbarItem:_sectionTitleToolbarItem];
+    }
+}
+
+- (void)setSectionTitleVisible:(BOOL)visible
+{
+    if (_sectionTitleVisible == visible) {
+        return;
+    }
+
+    _sectionTitleVisible = visible;
+    const NSUInteger generation = ++_sectionTitleAnimationGeneration;
+    NSToolbarItem * const item = _sectionTitleToolbarItem;
+    [NSAnimationContext runAnimationRespectingPreferencesWithDuration:VLCUIUnits.controlsFadeAnimationDuration
+                                                              changes:^(NSAnimationContext * const __unused context) {
+        item.view.animator.alphaValue = visible ? 1. : 0.;
+    }
+                                                    completionHandler:^{
+        if (!visible && generation == self->_sectionTitleAnimationGeneration) {
+            [self hideToolbarItem:item];
+        }
+    }];
+}
+
+- (void)updateSectionTitleVisibility
+{
+    NSView * const contentView = _sectionPage.view;
+    VLCLibraryWindow * const window = self.libraryWindow;
+    if (contentView == nil ||
+        contentView.window != window ||
+        _sectionTitle.length == 0) {
+        [self hideSectionTitleImmediately];
+        return;
+    }
+    if (_sectionPage.showsPageTitle && !IsContentScrolled(contentView)) {
+        [self setSectionTitleVisible:NO];
+        return;
+    }
+
+    if (![_sectionTitleToolbarItem.label isEqualToString:_sectionTitle]) {
+        // AppKit caches the custom view's width when it inserts a toolbar item.
+        [self hideSectionTitleImmediately];
+        _sectionTitleToolbarItem =
+            [[NSToolbarItem alloc] initWithItemIdentifier:VLCLibraryWindowSectionTitleToolbarItemIdentifier];
+        _sectionTitleToolbarItem.visibilityPriority = NSToolbarItemVisibilityPriorityLow;
+        _sectionTitleToolbarItem.label = _sectionTitle;
+
+        NSTextField * const label = [NSTextField labelWithString:_sectionTitle];
+        label.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
+        label.maximumNumberOfLines = 1;
+        label.translatesAutoresizingMaskIntoConstraints = NO;
+        NSSize size = label.intrinsicContentSize;
+        size.width = MIN(size.width, VLCUIUnits.libraryToolbarSectionTitleMaximumWidth);
+
+        const CGFloat leadingSpacing = VLCUIUnits.largeSpacing;
+        NSView * const titleView = [[NSView alloc] initWithFrame:NSMakeRect(0., 0., size.width + leadingSpacing, size.height)];
+        titleView.translatesAutoresizingMaskIntoConstraints = NO;
+        titleView.wantsLayer = YES;
+        [titleView addSubview:label];
+        [NSLayoutConstraint activateConstraints:@[
+            [label.leadingAnchor constraintEqualToAnchor:titleView.leadingAnchor constant:leadingSpacing],
+            [label.trailingAnchor constraintEqualToAnchor:titleView.trailingAnchor],
+            [label.topAnchor constraintEqualToAnchor:titleView.topAnchor],
+            [label.bottomAnchor constraintEqualToAnchor:titleView.bottomAnchor],
+            [label.widthAnchor constraintEqualToConstant:size.width],
+        ]];
+        _sectionTitleToolbarItem.view = titleView;
+        if (@available(macOS 10.15, *)) {
+            _sectionTitleToolbarItem.bordered = NO;
+        }
+        _sectionTitleToolbarItem.toolTip = _sectionTitle;
+    }
+
+    if (![self.toolbar.items containsObject:_sectionTitleToolbarItem]) {
+        const NSUInteger index = [self.toolbar.items indexOfObjectPassingTest:^BOOL(NSToolbarItem * const item,
+                                                                                    NSUInteger __unused index,
+                                                                                    BOOL * __unused stop) {
+            return [item.itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier];
+        }];
+        if (index == NSNotFound) {
+            return;
+        }
+        _sectionTitleToolbarItem.view.alphaValue = 0.;
+        [self.toolbar insertItemWithItemIdentifier:VLCLibraryWindowSectionTitleToolbarItemIdentifier
+                                           atIndex:index];
+    }
+    [self setSectionTitleVisible:YES];
+}
+
+#pragma mark - clear history toolbar item handling
+
+- (NSToolbarItem *)clearHistoryToolbarItem
+{
+    if (_clearHistoryToolbarItem == nil) {
+        _clearHistoryToolbarItem =
+            [[NSToolbarItem alloc] initWithItemIdentifier:VLCLibraryWindowClearHistoryToolbarItemIdentifier];
+        NSString * const label = _NS("Clear History");
+        _clearHistoryToolbarItem.label = label;
+        _clearHistoryToolbarItem.paletteLabel = label;
+        NSImage *image = nil;
+        if (@available(macOS 11.0, *)) {
+            image = [NSImage imageWithSystemSymbolName:@"trash" accessibilityDescription:label];
+        }
+        if (image == nil) {
+            image = [[NSImage imageNamed:NSImageNameTouchBarDeleteTemplate] copy];
+            image.accessibilityDescription = label;
+        }
+        _clearHistoryToolbarItem.image = image;
+        if (@available(macOS 10.15, *)) {
+            _clearHistoryToolbarItem.bordered = YES;
+        }
+        _clearHistoryToolbarItem.target = self;
+        _clearHistoryToolbarItem.action = @selector(clearHistory:);
+        _clearHistoryToolbarItem.toolTip = _NS("Clear playback history");
+    }
+    return _clearHistoryToolbarItem;
+}
+
+- (void)clearHistory:(id)sender
+{
+    VLCLibraryWindow * const window = self.libraryWindow;
+    if (window.librarySegmentType != VLCLibraryHistorySegmentType || window.attachedSheet != nil) {
+        return;
+    }
+
+    NSAlert * const alert = NSAlert.new;
+    alert.messageText = _NS("Clear playback history?");
+    alert.informativeText = _NS("This will clear all playback history and reset saved playback positions.");
+    alert.alertStyle = NSAlertStyleWarning;
+    [alert addButtonWithTitle:_NS("Cancel")];
+    NSButton * const clearButton = [alert addButtonWithTitle:_NS("Clear")];
+    if (@available(macOS 11.0, *)) {
+        clearButton.hasDestructiveAction = YES;
+    }
+    [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
+        if (response != NSAlertSecondButtonReturn) {
+            return;
+        }
+        if ([VLCMain.sharedInstance.libraryController clearHistory] != VLC_SUCCESS) {
+            NSAlert * const errorAlert = NSAlert.new;
+            errorAlert.messageText = _NS("Could not clear playback history");
+            errorAlert.alertStyle = NSAlertStyleWarning;
+            [errorAlert addButtonWithTitle:_NS("OK")];
+            [errorAlert beginSheetModalForWindow:window completionHandler:nil];
+        }
+    }];
 }
 
 #pragma mark - renderers toolbar item handling
@@ -177,20 +424,20 @@ NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier =
     NSParameterAssert(items != nil);
     NSParameterAssert(toolbarItem.itemIdentifier.length > 0);
 
-    // Build toolbar item index map once to avoid double iteration
+    // Match identifiers because AppKit can copy standard items from their nib templates.
     NSArray<NSToolbarItem *> * const toolbarItems = self.toolbar.items;
-    NSMapTable * const itemIndexMap = [NSMapTable strongToStrongObjectsMapTable];
+    NSMapTable<NSToolbarItemIdentifier, NSNumber *> * const itemIndexMap = [NSMapTable strongToStrongObjectsMapTable];
     for (NSUInteger i = 0; i < toolbarItems.count; i++) {
-        [itemIndexMap setObject:@(i) forKey:toolbarItems[i]];
+        [itemIndexMap setObject:@(i) forKey:toolbarItems[i].itemIdentifier];
     }
 
-    NSNumber * const toolbarItemIndexNumber = [itemIndexMap objectForKey:toolbarItem];
+    NSNumber * const toolbarItemIndexNumber = [itemIndexMap objectForKey:toolbarItem.itemIdentifier];
     if (toolbarItemIndexNumber != nil) {
         return;
     }
 
     for (NSToolbarItem * const item in items) {
-        NSNumber * const itemIndexNumber = [itemIndexMap objectForKey:item];
+        NSNumber * const itemIndexNumber = [itemIndexMap objectForKey:item.itemIdentifier];
         if (itemIndexNumber != nil) {
             const NSInteger itemIndex = itemIndexNumber.integerValue;
             [self.toolbar insertItemWithItemIdentifier:toolbarItem.itemIdentifier
@@ -204,19 +451,24 @@ NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier =
 
 #pragma mark - convenience methods for hiding/showing and positioning certain toolbar items
 
-- (void)setForwardsBackwardsToolbarItemsVisible:(BOOL)visible
+- (void)setBackwardsToolbarItemVisible:(BOOL)backwardsVisible forwardsVisible:(BOOL)forwardsVisible
 {
-    if (!visible) {
+    if (!forwardsVisible) {
         [self hideToolbarItem:self.forwardsToolbarItem];
+    }
+    if (!backwardsVisible) {
         [self hideToolbarItem:self.backwardsToolbarItem];
         return;
     }
 
-    [self insertToolbarItem:self.backwardsToolbarItem 
+    [self insertToolbarItem:self.backwardsToolbarItem
                   inFrontOf:@[self.trackingSeparatorToolbarItem,
                               self.toggleNavSidebarToolbarItem,
                               self.vlcIconToolbarItem]];
 
+    if (!forwardsVisible) {
+        return;
+    }
     [self insertToolbarItem:self.forwardsToolbarItem
                   inFrontOf:@[self.backwardsToolbarItem,
                               self.trackingSeparatorToolbarItem,
@@ -275,12 +527,27 @@ NSString * const VLCLibraryWindowTrackingSeparatorToolbarItemIdentifier =
                               self.vlcIconToolbarItem]];
 }
 
+- (void)setClearHistoryToolbarItemVisible:(BOOL)visible
+{
+    NSToolbarItem * const item = [self clearHistoryToolbarItem];
+    if (!visible) {
+        [self hideToolbarItem:item];
+        return;
+    }
+
+    [self insertToolbarItem:item
+                  inFrontOf:@[self.flexibleSpaceToolbarItem]];
+}
+
 - (void)applyVisiblityFlags:(VLCLibraryWindowToolbarDisplayFlags)flags
 {
-    [self setForwardsBackwardsToolbarItemsVisible:flags & VLCLibraryWindowToolbarDisplayFlagNavigationButtons];
+    const BOOL forwardsVisible = (flags & VLCLibraryWindowToolbarDisplayFlagNavigationButtons) != 0;
+    const BOOL backwardsVisible = forwardsVisible || (flags & VLCLibraryWindowToolbarDisplayFlagBackButton) != 0;
+    [self setBackwardsToolbarItemVisible:backwardsVisible forwardsVisible:forwardsVisible];
     [self setSortOrderToolbarItemVisible:flags & VLCLibraryWindowToolbarDisplayFlagSortOrderButton];
     [self setLibrarySearchToolbarItemVisible:flags & VLCLibraryWindowToolbarDisplayFlagLibrarySearchBar];
     [self setViewModeToolbarItemVisible:flags & VLCLibraryWindowToolbarDisplayFlagToggleViewModeSegmentButton];
+    [self setClearHistoryToolbarItemVisible:flags & VLCLibraryWindowToolbarDisplayFlagClearHistoryButton];
 }
 
 @end

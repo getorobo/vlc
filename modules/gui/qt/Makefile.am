@@ -382,7 +382,9 @@ libqt_plugin_la_SOURCES = \
 	widgets/native/qvlcframe.hpp \
 	widgets/native/searchlineedit.cpp widgets/native/searchlineedit.hpp \
 	widgets/native/viewblockingrectangle.cpp widgets/native/viewblockingrectangle.hpp \
-	widgets/native/doubleclickignoringitem.hpp
+	widgets/native/backdropblenditem.cpp widgets/native/backdropblenditem.hpp \
+	widgets/native/roundedcornermask.cpp widgets/native/roundedcornermask.hpp \
+	widgets/native/fadingedgemask.cpp widgets/native/fadingedgemask.hpp
 
 # Meta-object compilation
 
@@ -391,11 +393,18 @@ moc_verbose_ = $(moc_verbose__$(AM_DEFAULT_VERBOSITY))
 moc_verbose_0 = @echo "  MOC     " $@;
 moc_verbose__0 = $(moc_verbose_0)
 
+MOC_EXTRA_ARGS =
+if HAVE_QMLTYPEREGISTRAR
+if HAVE_QMLCACHEGEN
+MOC_EXTRA_ARGS += --output-json
+endif
+endif
+
 .hpp.moc.cpp:
-	$(moc_verbose)$(MOC) $(MOC_CPPFLAGS) -o $@ $<
+	$(moc_verbose)$(MOC) $(MOC_CPPFLAGS) -o $@ $< $(MOC_EXTRA_ARGS)
 
 .cpp.moc:
-	$(moc_verbose)$(MOC) $(MOC_CPPFLAGS) -o $@ $<
+	$(moc_verbose)$(MOC) $(MOC_CPPFLAGS) -o $@ $< $(MOC_EXTRA_ARGS)
 
 # These MOC files depend on the configure settings:
 dialogs/dialogs_provider.moc.cpp dialogs/vlm/vlm.moc.cpp: $(top_builddir)/config.h
@@ -538,7 +547,16 @@ nodist_libqt_plugin_la_SOURCES = \
 	widgets/native/navigation_attached.moc.cpp \
 	widgets/native/mlfolderseditor.moc.cpp \
 	widgets/native/searchlineedit.moc.cpp \
-	widgets/native/viewblockingrectangle.moc.cpp
+	widgets/native/viewblockingrectangle.moc.cpp \
+	widgets/native/backdropblenditem.moc.cpp \
+	widgets/native/roundedcornermask.moc.cpp \
+	widgets/native/fadingedgemask.moc.cpp
+
+if HAVE_QMLTYPEREGISTRAR
+if HAVE_QMLCACHEGEN
+CLEANFILES += $(nodist_libqt_plugin_la_SOURCES:.moc.cpp=.moc.cpp.json)
+endif
+endif
 
 nodist_libqt_plugin_la_SOURCES += \
 	dialogs/extended/ui_equalizer.h \
@@ -684,7 +702,6 @@ nodist_libqt_wayland_plugin_la_SOURCES = \
 	maininterface/xdg-shell-client-protocol.h \
 	maininterface/xdg-shell-protocol.c
 
-if HAVE_QT65
 libqt_wayland_plugin_la_CFLAGS += -DQT_HAS_WAYLAND_FRACTIONAL_SCALING
 nodist_libqt_wayland_plugin_la_SOURCES += \
 	maininterface/viewporter-client-protocol.h \
@@ -698,7 +715,6 @@ maininterface/viewporter-protocol.c: \
 		$(WAYLAND_PROTOCOLS)/stable/viewporter/viewporter.xml \
 		maininterface/viewporter-client-protocol.h
 	$(AM_V_GEN)$(WAYLAND_SCANNER) private-code $< $@
-endif
 
 BUILT_SOURCES += $(nodist_libqt_wayland_plugin_la_SOURCES)
 
@@ -945,6 +961,8 @@ libqt_plugin_la_RES = \
 	pixmaps/misc/wait2.svg \
 	pixmaps/misc/wait3.svg \
 	pixmaps/misc/wait4.svg \
+	pixmaps/misc/volume-slider-inside.svg \
+	pixmaps/misc/volume-slider-outside.svg \
 	pixmaps/placeholder/add_service.svg \
 	pixmaps/placeholder/noart.png \
 	pixmaps/placeholder/noart_album.svg \
@@ -1027,6 +1045,9 @@ endif
 #   3. Add a QML_MODULE_foo_SRC / QML_MODULE_foo_NODIST_EXTRA pair to the
 #      "if HAVE_QMLCACHEGEN" block below.
 #
+# The import path for QML modules is located in `qmlimportdir`, which can
+# be used to configure `qmlls`. If you use Qt Creator, you may create
+# `.qmlls.ini` file with `importPaths` entry pointing to `qmlimportdir`.
 noinst_LIBRARIES =
 QML_MODULE_LIBS =
 
@@ -1245,6 +1266,7 @@ libqml_module_playercontrols_a_QML = \
 	player/qml/controlbarcontrols/TeletextColorButton.qml \
 	player/qml/controlbarcontrols/TeletextWidget.qml \
 	player/qml/controlbarcontrols/VolumeWidget.qml \
+	player/qml/controlbarcontrols/VolumeWidgetLegacy.qml \
 	player/qml/controlbarcontrols/Fallback.qml
 libqml_module_playercontrols_a_Singleton_QML =
 libqml_module_playercontrols_a_SOURCES = $(QML_MODULE_playercontrols_SRC)
@@ -1270,8 +1292,8 @@ libqml_module_style_a_CXXFLAGS = $(libqt_plugin_la_CXXFLAGS)
 libqml_module_style_a_CPPFLAGS = $(libqt_plugin_la_CPPFLAGS)
 libqml_module_style_a_QML =
 libqml_module_style_a_Singleton_QML = \
-	style/AcrylicController.qml \
-	style/VLCStyle.qml
+	style/qml/AcrylicController.qml \
+	style/qml/VLCStyle.qml
 libqml_module_style_a_SOURCES = $(QML_MODULE_style_SRC)
 nodist_libqml_module_style_a_SOURCES = style/qmlassets.cpp $(QML_MODULE_style_NODIST_EXTRA)
 QML_MODULE_LIBS += libqml_module_style.a
@@ -1390,7 +1412,20 @@ libqml_module_widgets_a_QML = \
 	widgets/qml/VoronoiSnow.qml \
 	widgets/qml/DualKawaseBlur.qml \
 	widgets/qml/CheckBoxExt.qml \
-	widgets/qml/ProgressBarExt.qml
+	widgets/qml/ProgressBarExt.qml \
+	widgets/qml/DefaultShaderEffect.qml
+
+if HAVE_QT_QUICK_PRIVATE
+libqt_plugin_la_CXXFLAGS += -DQT_QUICK_PRIVATE
+
+libqt_plugin_la_SOURCES += \
+	widgets/native/shadereffectext.hpp
+nodist_libqt_plugin_la_SOURCES += \
+	widgets/native/shadereffectext.moc.cpp
+else
+libqml_module_widgets_a_QML += widgets/qml/ShaderEffectExt.qml
+endif
+
 libqml_module_widgets_a_Singleton_QML =
 libqml_module_widgets_a_SOURCES = $(QML_MODULE_widgets_SRC)
 nodist_libqml_module_widgets_a_SOURCES = widgets/qmlassets.cpp $(QML_MODULE_widgets_NODIST_EXTRA)
@@ -1440,6 +1475,9 @@ libqt_plugin_la_QML_MODULES = \
 	util \
 	widgets
 
+# qmlcachegen must be provided every other module within each module because of dependency:
+QML_CACHEGEN_EXTRA_ARGS = -I $(builddir)/qmlimportdir
+
 libqt_plugin_la_ALL_QML = \
 	$(libqml_module_dialogs_a_QML) \
 	$(libqml_module_maininterface_a_QML) \
@@ -1472,11 +1510,15 @@ libqt_plugin_la_SHADER_FRAG = shaders/FadingEdge.frag \
                               shaders/VoronoiSnow.frag \
                               shaders/DualKawaseBlur_upsample.frag \
                               shaders/DualKawaseBlur_downsample.frag \
-                              shaders/DualKawaseBlur_upsample_postprocess.frag
+                              shaders/DualKawaseBlur_upsample_postprocess.frag \
+                              shaders/Arc.frag \
+                              shaders/FadingEdgeMask.frag
 
-libqt_plugin_la_SHADER_VERT = shaders/FadingEdgeX.vert \
+libqt_plugin_la_SHADER_VERT = shaders/TexturedPoint2D.vert \
+                              shaders/FadingEdgeX.vert \
                               shaders/FadingEdgeY.vert \
-                              shaders/SubTexture.vert
+                              shaders/SubTexture.vert \
+                              shaders/BackdropBlend.vert
 
 libqt_plugin_la_SHADER = $(libqt_plugin_la_SHADER_FRAG) $(libqt_plugin_la_SHADER_VERT)
 
@@ -1509,9 +1551,9 @@ QSB_PARAMS_VERBOSE_ = $(QSB_PARAMS_VERBOSE__$(AM_DEFAULT_VERBOSITY))
 QSB_PARAMS_VERBOSE_0 = -s
 QSB_PARAMS_VERBOSE__0 = $(QSB_PARAMS_VERBOSE_0)
 
-EXTRA_DIST += shaders/Common.glsl
+EXTRA_DIST += shaders/Common.glsl shaders/SDF.glsl
 
-$(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb) $(libqt_plugin_la_SHADER_VERT:.vert=.vert.qsb): shaders/Common.glsl
+$(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb) $(libqt_plugin_la_SHADER_VERT:.vert=.vert.qsb): shaders/Common.glsl shaders/SDF.glsl
 
 $(libqt_plugin_la_SHADER_FRAG:.frag=.frag.qsb):
 	$(qsb_verbose)PATH="$(QSB_EXTRA_PATH)$$PATH" $(QSB) $(QSB_PARAMS) $(QSB_PARAMS_VERBOSE) -o $@ $(srcdir)/$(@:.qsb=)
@@ -1549,12 +1591,11 @@ endif
 # registered with the sources as prerequisites
 shaders/shaders.deps: Makefile
 	$(AM_V_at)$(MKDIR_P) $(@D)
-	$(AM_V_GEN){ \
+	$(AM_V_at){ \
 	  for s in $(libqt_plugin_la_SHADER_FRAG) $(libqt_plugin_la_SHADER_VERT); do \
 	    echo "$$s.qsb: $(srcdir)/$$s"; \
 	  done; \
-	} > $@.tmp && \
-	if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+	} > $@.tmp && mv $@.tmp $@
 
 BUILT_SOURCES += shaders/shaders.deps
 CLEANFILES    += shaders/shaders.deps
@@ -1570,20 +1611,33 @@ endif
 # text functions.
 QML_RULES_DEPS = $(libqt_plugin_la_QML_MODULES:=/qml.deps)
 
+QML_QMLTYPES_DEP =
+if HAVE_QMLTYPEREGISTRAR
+if HAVE_QMLCACHEGEN
+QML_QMLTYPES_DEP += $(@D)/plugins.qmltypes
+endif
+endif
+
 # Since every QML modules is built into a given directory, we can use $(@D)
 # to get the module name.
 $(QML_RULES_DEPS): Makefile
 	$(AM_V_at)$(MKDIR_P) $(@D)
-	$(AM_V_GEN){ \
+	$(AM_V_at){ \
 	  echo '$(@D)/qmldir.qrc: $(@D)/qmldir'; \
-	  echo '$(@D)/res.qrc $(@D)/qmldir: $(@D)/qml_modules.stamp'; \
+	  echo '$(@D)/res.qrc $(@D)/qmldir: $(@D)/qml_modules.stamp $(QML_QMLTYPES_DEP)'; \
+	  echo '$(@D)/metatypes.moc.json: $(@D)/metatypes.stamp'; \
+	  echo '$(@D)/plugins.qmltypes: $(@D)/qmltypes.stamp'; \
 	  echo '$(@D)/qmlcachegen.rsp: $$(builddir)/$(@D)/res.qrc'; \
 	  echo '$(@D)/qmlcache_loader.cpp: $(@D)/qmlcachegen.rsp'; \
 	  echo '$(@D)/qmlassets.cpp: $$(builddir)/$(@D)/qmldir.qrc $$(builddir)/$(@D)/res.qrc'; \
 	  echo '$(@D)/qmlassets.cpp: $$(libqml_module_$(@D)_a_QML) $$(libqml_module_$(@D)_a_Singleton_QML)'; \
 	  echo '$$(libqml_module_$(@D)_a_QML:.qml=.cpp) $$(libqml_module_$(@D)_a_Singleton_QML:.qml=.cpp): $$(builddir)/$(@D)/res.qrc'; \
-	} > $@.tmp && \
-	if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+	  qmldirs=; \
+	  for s in $(libqt_plugin_la_QML_MODULES); do \
+	    qmldirs="$$qmldirs \$$(builddir)/$$s/qmldir"; \
+	  done; \
+	  echo '$$(libqml_module_$(@D)_a_QML:.qml=.cpp) $$(libqml_module_$(@D)_a_Singleton_QML:.qml=.cpp):'"$$qmldirs"; \
+	} > $@.tmp && mv $@.tmp $@
 
 BUILT_SOURCES += $(QML_RULES_DEPS)
 CLEANFILES += $(QML_RULES_DEPS)
@@ -1617,13 +1671,149 @@ $(QML_MODULE_RES_QRC):
 	--prefix qt/qml/$(libqml_module_$(@D)_a_ModulePath) \
 	--sources $(libqml_module_$(@D)_a_QML) $(libqml_module_$(@D)_a_Singleton_QML)
 
+# We symlink the QML files to the qmldir directory, because our modules may depend on
+# each other, and `qmlcachegen` should access them. In the future, when we eliminate
+# cyclic dependency, instead of this we can provide the compiled files to each module.
 $(QML_MODULE_QMLDIR):
+	$(AM_V_at) for f in $(libqml_module_$(@D)_a_QML); do \
+		$(LN_S) -f $(abs_srcdir)/$$f $(@D)/; \
+	done
+	$(AM_V_at) for f in $(libqml_module_$(@D)_a_Singleton_QML); do \
+		$(LN_S) -f $(abs_srcdir)/$$f $(@D)/; \
+	done
 	$(AM_V_GEN)$(PYTHON3) $(srcdir)/scripts/genqmldir.py \
 	-o $@ \
 	--prefix qt/qml \
 	--module $(libqml_module_$(@D)_a_Module) \
 	--sources $(libqml_module_$(@D)_a_QML) \
-	--singletons $(libqml_module_$(@D)_a_Singleton_QML)
+	--singletons $(libqml_module_$(@D)_a_Singleton_QML) \
+	--typeinfo=plugins.qmltypes
+	$(AM_V_at) $(MKDIR_P) qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at) $(LN_S) -f $(abs_builddir)/$@ qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at) for f in $(libqml_module_$(@D)_a_QML); do \
+		$(LN_S) -f $(abs_srcdir)/$$f qmlimportdir/$(libqml_module_$(@D)_a_ModulePath); \
+	done
+	$(AM_V_at) for f in $(libqml_module_$(@D)_a_Singleton_QML); do \
+		$(LN_S) -f $(abs_srcdir)/$$f qmlimportdir/$(libqml_module_$(@D)_a_ModulePath); \
+	done
+
+# Akin to QML_RULES_DEPS:
+QML_SYMLINK_FILE_DEPS = $(libqt_plugin_la_QML_MODULES:=/qmlsymlinkfiles.deps)
+$(QML_SYMLINK_FILE_DEPS): Makefile
+	$(AM_V_at)$(MKDIR_P) $(@D)
+	$(AM_V_at){ \
+	  for f in $(libqml_module_$(@D)_a_ModulePath); do \
+	    echo "CLEANFILES += qmlimportdir/$$f/qmldir qmlimportdir/$$f/plugins.qmltypes"; \
+	  done; \
+	  for f in $(libqml_module_$(@D)_a_QML) $(libqml_module_$(@D)_a_Singleton_QML); do \
+	    echo "CLEANFILES += $(@D)/$$(basename $$f)"; \
+	    echo "CLEANFILES += qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)/$$(basename $$f)"; \
+	  done; \
+	} > $@.tmp && mv $@.tmp $@
+
+BUILT_SOURCES += $(QML_SYMLINK_FILE_DEPS)
+
+-include $(QML_SYMLINK_FILE_DEPS)
+
+# qmldir must remain because `qmlcachegen` needs it:
+.PRECIOUS: $(libqt_plugin_la_QML_MODULES:=/qmldir)
+
+# The metatypes and qmltypes files are only rewritten when their content
+# changes, so that a change in one module does not trigger a rebuild of
+# every other modules
+QT_METATYPES = $(libqt_plugin_la_QML_MODULES:=/metatypes.moc.json)
+QT_METATYPES_STAMPS = $(libqt_plugin_la_QML_MODULES:=/metatypes.stamp)
+$(QT_METATYPES_STAMPS): $(nodist_libqt_plugin_la_SOURCES)
+	$(AM_V_GEN)files=; \
+	for f in $(nodist_libqt_plugin_la_SOURCES); do \
+	    case "$$f" in \
+	        $(@D)/*.moc.cpp) files="$$files $$f.json" ;; \
+	    esac; \
+	done; \
+	if [ -n "$$files" ]; then \
+	    $(MOC) --collect-json -o $(@D)/metatypes.moc.json.tmp $$files; \
+	else \
+	    echo '[]' > $(@D)/metatypes.moc.json.tmp; \
+	fi && \
+	if cmp -s $(@D)/metatypes.moc.json.tmp $(@D)/metatypes.moc.json; then \
+	    rm -f $(@D)/metatypes.moc.json.tmp; \
+	else \
+	    mv -f $(@D)/metatypes.moc.json.tmp $(@D)/metatypes.moc.json; \
+	fi
+	$(AM_V_at)touch $@
+
+$(QT_METATYPES):
+	@test -f $@ || rm -f $(@D)/metatypes.stamp
+	@test -f $@ || $(MAKE) $(AM_MAKEFLAGS) $(@D)/metatypes.stamp
+
+CLEANFILES += $(QT_METATYPES_STAMPS)
+
+# FIXME: It does not seem qmake is able to query the path for metatypes
+QT_METATYPES_DIR = $(QT_ARCHDATA_DIRECTORY)/metatypes
+
+if HAVE_QMLTYPEREGISTRAR
+if HAVE_QMLCACHEGEN
+
+qmltyperegistrar_verbose = $(qmltyperegistrar_verbose_$(V))
+qmltyperegistrar_verbose_ = $(qmltyperegistrar_verbose__$(AM_DEFAULT_VERBOSITY))
+qmltyperegistrar_verbose_0 = @echo "  TYPEREG " $@;
+qmltyperegistrar_verbose__0 = $(qmltyperegistrar_verbose_0)
+
+QMLTYPEREGISTRAR_EXTRA_ARGS = --follow-foreign-versioning
+
+# We provide the built-in Qt metatypes, and other modules of VLC.
+# Note that we currently do not make use of `qmltyperegistrations.cpp`
+
+QML_TYPES = $(libqt_plugin_la_QML_MODULES:=/plugins.qmltypes)
+QML_TYPES_STAMPS = $(libqt_plugin_la_QML_MODULES:=/qmltypes.stamp)
+
+# qmltyperegistrar always rewrites its output,
+# so generate into a temporary file and only replace plugins.qmltypes
+# when its content changes.
+$(QML_TYPES_STAMPS): $(QT_METATYPES)
+	$(qmltyperegistrar_verbose) \
+	found=; \
+	for f in $(QT_METATYPES_DIR)/*.json; do \
+	    [ -f "$$f" ] && found=1 && break; \
+	done; \
+	if [ -z "$$found" ]; then \
+	    echo "error: no Qt metatypes (*.json) found in '$(QT_METATYPES_DIR)', check QT_METATYPES_DIR" >&2; \
+	    exit 1; \
+	fi; \
+	foreign=; \
+	for f in $^ $(QT_METATYPES_DIR)/*.json; do \
+	    [ "$$f" = "$(@D)/metatypes.moc.json" ] && continue; \
+	    [ -f "$$f" ] || continue; \
+	    foreign="$${foreign:+$$foreign,}$$f"; \
+	done; \
+	$(QMLTYPEREGISTRAR) \
+	    --import-name=$(libqml_module_$(@D)_a_Module) \
+	    --major-version=1 --minor-version=0 \
+	    --private-includes $(QMLTYPEREGISTRAR_EXTRA_ARGS) \
+	    -o $(@D)/qmltyperegistrations.cpp \
+	    --generate-qmltypes=$(@D)/plugins.qmltypes.tmp $(@D)/metatypes.moc.json \
+	    --foreign-types="$$foreign" && \
+	if cmp -s $(@D)/plugins.qmltypes.tmp $(@D)/plugins.qmltypes; then \
+	    rm -f $(@D)/plugins.qmltypes.tmp; \
+	else \
+	    mv -f $(@D)/plugins.qmltypes.tmp $(@D)/plugins.qmltypes; \
+	fi
+	$(AM_V_at) $(MKDIR_P) qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at) $(LN_S) -f $(abs_builddir)/$(@D)/plugins.qmltypes qmlimportdir/$(libqml_module_$(@D)_a_ModulePath)
+	$(AM_V_at)touch $@
+
+$(QML_TYPES):
+	@test -f $@ || rm -f $(@D)/qmltypes.stamp
+	@test -f $@ || $(MAKE) $(AM_MAKEFLAGS) $(@D)/qmltypes.stamp
+
+CLEANFILES += $(QML_TYPES) $(QML_TYPES_STAMPS) $(libqt_plugin_la_QML_MODULES:=/qmltyperegistrations.cpp) $(libqt_plugin_la_QML_MODULES:=/metatypes.moc.json)
+
+if ENABLE_QT
+BUILT_SOURCES += $(QML_TYPES)
+endif
+
+endif # HAVE_QMLCACHEGEN
+endif # HAVE_QMLTYPEREGISTRAR
 
 $(QML_MODULE_QMLDIR_QRC):
 	$(AM_V_GEN)$(PYTHON3) $(srcdir)/scripts/genqrc.py -o $@ \
@@ -1640,9 +1830,10 @@ cachegen_verbose_ = $(cachegen_verbose__$(AM_DEFAULT_VERBOSITY))
 cachegen_verbose_0 = @echo " CACHEGEN " $@;
 cachegen_verbose__0 = $(cachegen_verbose_0)
 
-if HAVE_QT67
-QML_CACHEGEN_EXTRA_ARGS=--validate-basic-blocks
-endif
+# We need to use --bare because we need to support cross compilation:
+QML_CACHEGEN_EXTRA_ARGS += --bare -I $(QT_QML_DIRECTORY)
+
+QML_CACHEGEN_EXTRA_ARGS += --validate-basic-blocks
 
 # Each .qml/.js/.mjs is compiled with its module's res.qrc as prerequisite. The
 # per-module qrc isn't derivable from the target path, so pick it out of $^.
@@ -1668,7 +1859,7 @@ $(QML_MODULE_CACHEGEN_RSP):
 	$(AM_V_GEN)$(PYTHON3) $(srcdir)/scripts/qrc2rsp.py --output $@ $^
 
 $(QML_MODULE_CACHELOADER):
-	$(cachegen_verbose)$(QMLCACHEGEN) --resource-name $(@D)_cachegen --resource=$(builddir)/$(@D)/res.qrc -o $@ @$<
+	$(cachegen_verbose)$(QMLCACHEGEN) $(QML_CACHEGEN_EXTRA_ARGS) --resource-name $(@D)_cachegen --resource=$(builddir)/$(@D)/res.qrc -o $@ @$<
 
 $(QML_MODULE_CACHEGEN_ASSETS):
 	$(AM_V_GEN)$(RCC) $(RCC_EXTRA_PARAMS) --name $(@D)_assets -o $@ $<
@@ -1763,7 +1954,7 @@ nodist_base_model_test_SOURCES = tests/test_base_model.moc \
         util/locallistcacheloader.moc.cpp
 
 BUILT_SOURCES += tests/test_base_model.moc
-CLEANFILES += tests/test_base_model.moc
+CLEANFILES += tests/test_base_model.moc tests/test_base_model.moc.json
 base_model_test_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 base_model_test_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 base_model_test_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1802,7 +1993,7 @@ nodist_test_ml_model_SOURCES = \
 	playlist/playlist_item.moc.cpp
 
 BUILT_SOURCES += tests/test_ml_model.moc
-CLEANFILES += tests/test_ml_model.moc
+CLEANFILES += tests/test_ml_model.moc tests/test_ml_model.moc.json
 test_ml_model_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_ml_model_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_ml_model_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1822,7 +2013,7 @@ nodist_test_renderer_manager_model_SOURCES = \
     util/renderer_manager.moc.cpp
 
 BUILT_SOURCES += tests/test_renderer_manager_model.moc
-CLEANFILES += tests/test_renderer_manager_model.moc
+CLEANFILES += tests/test_renderer_manager_model.moc tests/test_renderer_manager_model.moc.json
 test_renderer_manager_model_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_renderer_manager_model_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_renderer_manager_model_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1841,7 +2032,7 @@ nodist_test_thread_runner_SOURCES = \
     medialibrary/mlthreadpool.moc.cpp
 
 BUILT_SOURCES += tests/test_thread_runner.moc
-CLEANFILES += tests/test_thread_runner.moc
+CLEANFILES += tests/test_thread_runner.moc tests/test_thread_runner.moc.json
 test_thread_runner_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_thread_runner_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_thread_runner_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1861,7 +2052,7 @@ nodist_test_vlc_dialog_model_SOURCES = \
 	dialogs/dialogs/dialogmodel.moc.cpp
 
 BUILT_SOURCES += tests/test_vlc_dialog_model.moc
-CLEANFILES += tests/test_vlc_dialog_model.moc
+CLEANFILES += tests/test_vlc_dialog_model.moc tests/test_vlc_dialog_model.moc.json
 test_vlc_dialog_model_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_vlc_dialog_model_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_vlc_dialog_model_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1882,7 +2073,7 @@ nodist_test_qt_csd_button_model_SOURCES = \
 	tests/test_qt_csd_button_model.moc \
 	util/csdbuttonmodel.moc.cpp
 BUILT_SOURCES += tests/test_qt_csd_button_model.moc
-CLEANFILES += tests/test_qt_csd_button_model.moc
+CLEANFILES += tests/test_qt_csd_button_model.moc tests/test_qt_csd_button_model.moc.json
 test_qt_csd_button_model_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_qt_csd_button_model_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_qt_csd_button_model_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1900,7 +2091,7 @@ nodist_test_qt_navigation_model_SOURCES = \
 	maininterface/navigationmodel.moc.cpp
 
 BUILT_SOURCES += tests/test_navigation_model.moc
-CLEANFILES += tests/test_navigation_model.moc
+CLEANFILES += tests/test_navigation_model.moc tests/test_navigation_model.moc.json
 test_qt_navigation_model_CPPFLAGS = $(QT_QTEST_COMMON_cppflags)
 test_qt_navigation_model_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
 test_qt_navigation_model_LDADD = $(QT_QTEST_COMMON_ldadd)
@@ -1916,7 +2107,7 @@ QML_LOG_COMPILER = $(builddir)/qml_test -input
 if HAVE_QT_QUICK_TEST
 qml_test_SOURCES = tests/qml_test.cpp tests/qml_test.hpp
 nodist_qml_test_SOURCES = tests/qml_test.moc.cpp
-CLEANFILES += $(nodist_qml_test_SOURCES)
+CLEANFILES += $(nodist_qml_test_SOURCES) $(nodist_qml_test_SOURCES:.moc.cpp=.moc.cpp.json)
 qml_test_CPPFLAGS = $(libqt_plugin_la_CPPFLAGS)
 qml_test_CXXFLAGS = $(AM_CXXFLAGS) $(QT_CFLAGS) -fPIC $(CXXFLAGS_qt) ${QT_QUICK_TEST_CFLAGS} -DQUICK_TEST_SOURCE_DIR="\"${srcdir}/tests\"" -I"${builddir}/tests"
 qml_test_LDADD = $(QT_INDIRECT_LIBS) ${QT_QUICK_TEST_LIBS} $(QT_LIBS) $(LIBS_qt) libqml_module_util.a

@@ -27,8 +27,6 @@
 #import "extensions/NSWindow+VLCAdditions.h"
 
 #import "library/VLCLibraryController.h"
-#import "library/VLCLibraryDataTypes.h"
-#import "library/VLCLibraryModel.h"
 #import "library/VLCLibrarySegment.h"
 #import "library/VLCLibrarySegmentBookmarkedLocation.h"
 #import "library/VLCLibraryWindow.h"
@@ -98,18 +96,6 @@ static NSString * const VLCLibrarySegmentCellIdentifier = @"VLCLibrarySegmentCel
     [defaultCenter addObserver:self
                       selector:@selector(internalNodesChanged:)
                           name:VLCLibraryBookmarkedLocationsChanged
-                        object:nil];
-    [defaultCenter addObserver:self
-                      selector:@selector(internalNodesChanged:)
-                          name:VLCLibraryModelListOfGroupsReset
-                        object:nil];
-    [defaultCenter addObserver:self
-                      selector:@selector(internalNodesChanged:)
-                          name:VLCLibraryModelGroupUpdated
-                        object:nil];
-    [defaultCenter addObserver:self
-                      selector:@selector(internalNodesChanged:)
-                          name:VLCLibraryModelGroupDeleted
                         object:nil];
     [defaultCenter addObserver:self
                       selector:@selector(statusViewActivated:)
@@ -318,11 +304,6 @@ static NSString * const VLCLibrarySegmentCellIdentifier = @"VLCLibrarySegmentCel
         return;
     }
 
-    // Music is a grouping node. Match sidebar clicks by presenting Artists.
-    if (segmentType == VLCLibraryMusicSegmentType) {
-        segmentType = VLCLibraryArtistsMusicSubSegmentType;
-    }
-
     VLCLibrarySegment * const segment = [VLCLibrarySegment segmentWithSegmentType:segmentType];
     if (segment.mediaLibraryRequired &&
         VLCMain.sharedInstance.libraryController.libraryModel == nil) {
@@ -414,21 +395,12 @@ static NSString * const VLCLibrarySegmentCellIdentifier = @"VLCLibrarySegmentCel
     NSObject * const representedObject = segment.representedObject;
     NSParameterAssert(representedObject != nil);
 
-    if (segment.segmentType == VLCLibraryMusicSegmentType) {
-        [self.outlineView expandItem:[self nodeForSegmentType:VLCLibraryMusicSegmentType]];
-        NSTreeNode * const artistsNode = [self nodeForSegmentType:VLCLibraryArtistsMusicSubSegmentType];
-        const NSInteger artistsIndex = [self.outlineView rowForItem:artistsNode];
-        [self.outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:artistsIndex]
-                      byExtendingSelection:NO];
-        return;
-    } else if ([representedObject isKindOfClass:NSNumber.class]) {
+    if ([representedObject isKindOfClass:NSNumber.class]) {
         self.libraryWindow.librarySegmentType = segment.segmentType;
     } else if ([representedObject isKindOfClass:VLCLibrarySegmentBookmarkedLocation.class]) {
         VLCLibrarySegmentBookmarkedLocation * const bookmarkedLocation =
             (VLCLibrarySegmentBookmarkedLocation *)representedObject;
         [self.libraryWindow browseFolderByMrl:bookmarkedLocation.mrl];
-    } else if ([representedObject isKindOfClass:VLCMediaLibraryGroup.class]) {
-        [self.libraryWindow presentLibraryItem:(VLCMediaLibraryGroup *)representedObject];
     }
     
     // Refresh disclosure triangles when selection changes

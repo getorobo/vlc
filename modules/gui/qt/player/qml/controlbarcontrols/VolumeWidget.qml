@@ -31,14 +31,22 @@ T.Pane {
     property bool paintOnly: false
 
     readonly property color sliderColor: {
-        const theme = volControl.colorContext
-        return (volControl.position > _fullvolpos) ? theme.fg.negative : theme.fg.primary
+        return (volControl.position > _fullvolpos) ? volControl.Theme.fg.negative : volControl.Theme.fg.primary
     }
 
     readonly property var _player: paintOnly ? ({ muted: false, volume: .5 }) : Player
     readonly property int _maxvol: MainCtx.maxVolume
     readonly property real _fullvolpos: 100 / _maxvol
     readonly property real _maxvolpos: _maxvol / 100
+
+    property alias slider: volControl
+    property alias button: volumeBtn
+    property alias tickMark: tickmark
+    property alias mouseArea: sliderMouseArea
+    property alias toolTipVisibilityBinding: toolTipVisibilityBinding
+
+    // TODO: Check if with Qt 7, it is access it via `slider.PointingToolTipAttached`:
+    readonly property Widgets.PointingToolTipAttached sliderPointingToolTip: volControl.Widgets.PointingToolTipAttached
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
@@ -202,6 +210,8 @@ T.Pane {
             }
 
             Binding on Widgets.PointingToolTipAttached.visible {
+                id: toolTipVisibilityBinding
+
                 when: sliderMouseArea.pressed
                 value: true
             }
@@ -248,8 +258,12 @@ T.Pane {
                 // NOTE: This shouldn't be visible when the volume stops before a 100.
                 visible: (root._maxvol > 100)
 
-                // FIXME: tick mark is not visible when it's over slider
-                color: root.sliderColor
+                color: {
+                    if (volControl.position <= root._fullvolpos)
+                        return root.sliderColor
+
+                    return root.sliderColor.hslLightness < 0.5 ? "white" : "black"
+                }
 
                 // NOTE: This is a helper to select the default volume when clicking on the
                 //       tickmark. We apply a higher clamp value to achieve that behavior on

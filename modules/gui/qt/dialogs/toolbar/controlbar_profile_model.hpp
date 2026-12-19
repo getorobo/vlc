@@ -20,6 +20,7 @@
 
 #include <QAbstractListModel>
 #include <QSettings>
+#include <QQmlEngine>
 #include <array>
 
 #include "controlbar_profile.hpp"
@@ -28,11 +29,16 @@
 class ControlbarProfileModel : public QAbstractListModel
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("ControlbarProfileModel is not creatable from QML")
 
     Q_PROPERTY(int selectedProfile READ selectedProfile WRITE setSelectedProfile NOTIFY selectedProfileChanged FINAL)
     Q_PROPERTY(ControlbarProfile* currentModel READ currentModel NOTIFY selectedProfileChanged FINAL)
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
+
+    //list of the available player identifiers (see PlayerControlbarModel::PlayerIdentifier)
+    Q_PROPERTY(QVariantList availableModels READ availableModels CONSTANT FINAL)
 
 public:
     explicit ControlbarProfileModel(QSettings* settings, QObject *parent = nullptr);
@@ -90,6 +96,8 @@ public:
 
     // ControlbarProfileModel takes the ownership:
     void insertProfile(std::unique_ptr<ControlbarProfile> profile, bool select);
+
+    static QVariantList availableModels();
 
 public slots:
     void save(bool clearDirty = true) const;

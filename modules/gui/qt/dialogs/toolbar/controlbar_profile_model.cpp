@@ -396,7 +396,7 @@ decltype (ControlbarProfileModel::m_defaults)
                                 },
                                 {},
                                 {
-                                    ControlListModel::VOLUME
+                                    ControlListModel::VOLUME_LEGACY
                                 }
                             }
                         }
@@ -421,7 +421,7 @@ decltype (ControlbarProfileModel::m_defaults)
                                 },
                                 {},
                                 {
-                                    ControlListModel::VOLUME
+                                    ControlListModel::VOLUME_LEGACY
                                 }
                             }
                         }
@@ -448,7 +448,7 @@ decltype (ControlbarProfileModel::m_defaults)
                                     ControlListModel::RANDOM_BUTTON
                                 },
                                 {
-                                    ControlListModel::VOLUME
+                                    ControlListModel::VOLUME_LEGACY
                                 }
                             }
                         }
@@ -1024,4 +1024,9 @@ ControlbarProfile *ControlbarProfileModel::generateProfileFromStyle(const Style 
 
     // Style does not exist
     return nullptr;
+}
+
+QVariantList ControlbarProfileModel::availableModels()
+{
+    return PlayerControlbarModel::availablePlayerIdentifiers();
 }

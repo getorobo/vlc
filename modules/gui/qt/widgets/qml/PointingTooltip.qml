@@ -16,6 +16,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 import QtQuick
+import QtQuick.Templates as T
 
 import VLC.Style
 
@@ -35,6 +36,9 @@ ToolTipExt {
     x: _x
     y: _pos.y - (implicitHeight + arrowArea.implicitHeight + VLCStyle.dp(7.5, VLCStyle.scale))
 
+    popupType: Qt.platform.pluginName.startsWith("wayland") ? T.Popup.Item
+                                                            : T.Popup.Window
+
     readonly property real _x: _pos.x - (width / 2)
     property point pos
     property point _pos
@@ -49,8 +53,8 @@ ToolTipExt {
     }
 
     background: Rectangle {
-        border.color: pointingTooltip.colorContext.border
-        color: pointingTooltip.colorContext.bg.primary
+        border.color: pointingTooltip.Theme.border
+        color: pointingTooltip.Theme.bg.primary
         radius: pointingTooltip.radius
         border.pixelAligned: (radius < Number.EPSILON)
 
@@ -84,8 +88,8 @@ ToolTipExt {
 
                 rotation: 45
 
-                color: pointingTooltip.colorContext.bg.primary
-                border.color: pointingTooltip.colorContext.border
+                color: pointingTooltip.Theme.bg.primary
+                border.color: pointingTooltip.Theme.border
                 border.pixelAligned: false
             }
         }

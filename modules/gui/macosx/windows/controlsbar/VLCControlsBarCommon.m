@@ -26,6 +26,7 @@
 
 #import "extensions/NSImage+VLCAdditions.h"
 #import "extensions/NSString+Helpers.h"
+#import "extensions/NSView+VLCAdditions.h"
 
 #import "library/VLCInputItem.h"
 #import "library/VLCLibraryImageCache.h"
@@ -262,17 +263,22 @@
     [self.forwardButton setAction:@selector(fwd:)];
     [self.backwardButton setAction:@selector(bwd:)];
 
+    [self.artworkImageView.superview vlc_clipToRoundedCornersWithRadius:VLCUIUnits.cornerRadius];
     self.artworkImageView.cropsImagesToRoundedCorners = YES;
     self.artworkImageView.image = NSImage.VLCNoArtImage;
     self.artworkImageView.contentGravity = VLCImageViewContentGravityResize;
 
     if (!NSClassFromString(@"PIPViewController")) {
-        self.pipButtonWidthConstraint.constant = 0;
-        self.pipButton.hidden = YES;
+        self.pipButton.enabled = NO;
     }
 
     // Update verything post-init
     [self update];
+
+    // The overlay uses stack visibility priorities and has no controls-bar width outlet.
+    if (self.bottomBarView == nil) {
+        return;
+    }
 
     _jumpBackwardButtonOriginalWidth = self.jumpBackwardButtonWidthConstraint.constant;
     _jumpForwardButtonOriginalWidth = self.jumpForwardButtonWidthConstraint.constant;

@@ -27,10 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface VLCCarouselView : NSCollectionView
 
 @property (nonatomic) CGFloat leadingItemInset;
+@property (nonatomic, readonly) BOOL canScrollBackward;
+@property (nonatomic, readonly) BOOL canScrollForward;
 
 - (void)scrollByOneItemForward:(BOOL)forward;
-// Tracks carousel dragging and inertia, returning the release event only for a click.
-- (nullable NSEvent *)trackMouseDown:(NSEvent *)event;
 - (void)activateItemAtIndexPath:(NSIndexPath *)indexPath;
 - (BOOL)requestContextMenuForItemAtIndexPath:(NSIndexPath *)indexPath event:(NSEvent *)event;
 

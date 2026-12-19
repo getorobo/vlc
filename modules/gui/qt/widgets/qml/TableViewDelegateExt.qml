@@ -100,8 +100,8 @@ T.Control {
                 text: defaultDelId.rowModel[defaultDelId.colModel.criteria] ?? ""
 
                 color: defaultDelId.selected
-                    ? defaultDelId.colorContext.fg.highlight
-                    : defaultDelId.colorContext.fg.primary
+                    ? defaultDelId.Theme.fg.highlight
+                    : defaultDelId.Theme.fg.primary
             }
         }
     }
@@ -117,103 +117,87 @@ T.Control {
 
     // Childs
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Item
+    Theme.colorSet: Theme.Item
 
-        focused: delegate.visualFocus
-        hovered: delegate.hovered
+    Theme.focused: delegate.visualFocus
+    Theme.hovered: delegate.hovered
+
+    DragHandler {
+        id: dragHandler
+
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+
+        target: null
+
+        onActiveChanged: {
+            if (dragItem) {
+                if (active) {
+                    if (!selected) {
+                        delegate.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
+                    }
+
+                    dragItem.Drag.active = true
+                } else {
+                    dragItem.Drag.drop()
+                }
+            }
+        }
     }
 
-    // TODO: Qt bug 6.2: QTBUG-103604
-    DoubleClickIgnoringItem {
-        anchors.fill: parent
+    TapHandler {
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
 
-        z: -1
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        DragHandler {
-            id: dragHandler
+        onSingleTapped: (eventPoint, button) => {
+            initialAction()
 
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
-
-            target: null
-
-            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
-
-            onActiveChanged: {
-                if (dragItem) {
-                    if (active) {
-                        if (!selected) {
-                            delegate.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
-                        }
-
-                        dragItem.Drag.active = true
-                    } else {
-                        dragItem.Drag.drop()
-                    }
-                }
+            if (!(delegate.selected && button === Qt.RightButton)) {
+                const view = delegate.ListView.view
+                delegate.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
+                view.currentIndex = index
             }
+
+            if (button === Qt.RightButton)
+                delegate.rightClick(delegate, delegate.rowModel, eventPoint.globalPosition)
         }
 
-        TapHandler {
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
-
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-            gesturePolicy: TapHandler.ReleaseWithinBounds // TODO: Qt 6.2 bug: Use TapHandler.DragThreshold
-
-            grabPermissions: TapHandler.CanTakeOverFromHandlersOfDifferentType | TapHandler.ApprovesTakeOverByAnything
-
-            onSingleTapped: (eventPoint, button) => {
-                initialAction()
-
-                if (!(delegate.selected && button === Qt.RightButton)) {
-                    const view = delegate.ListView.view
-                    delegate.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
-                    view.currentIndex = index
-                }
-
-                if (button === Qt.RightButton)
-                    delegate.rightClick(delegate, delegate.rowModel, eventPoint.globalPosition)
-            }
-
-            onDoubleTapped: (point, button) => {
-                if (button === Qt.LeftButton)
-                    delegate.itemDoubleClicked(delegate.index, delegate.rowModel)
-            }
-
-            Component.onCompleted: {
-                canceled.connect(initialAction)
-            }
-
-            function initialAction() {
-                delegate.forceActiveFocus(Qt.MouseFocusReason)
-            }
-        }
-
-        DelegateTouchTapHandler {
-            delegate: delegate
-
-            onSingleTapped: (eventPoint, button) => {
-                // initial action is handled in `DelegateTouchTapHandler`
+        onDoubleTapped: (point, button) => {
+            if (button === Qt.LeftButton)
                 delegate.itemDoubleClicked(delegate.index, delegate.rowModel)
-            }
+        }
 
-            onDoubleTapped: (eventPoint, button) => {
-                MainCtx.requestShowPlayerView()
-            }
+        Component.onCompleted: {
+            canceled.connect(initialAction)
+        }
 
-            onContextMenuRequested: (index, globalPoint) => {
-                delegate.rightClick(delegate, delegate.rowModel, globalPoint)
-            }
+        function initialAction() {
+            delegate.forceActiveFocus(Qt.MouseFocusReason)
+        }
+    }
+
+    DelegateTouchTapHandler {
+        delegate: delegate
+
+        onSingleTapped: (eventPoint, button) => {
+            // initial action is handled in `DelegateTouchTapHandler`
+            delegate.itemDoubleClicked(delegate.index, delegate.rowModel)
+        }
+
+        onDoubleTapped: (eventPoint, button) => {
+            MainCtx.requestShowPlayerView()
+        }
+
+        onContextMenuRequested: (index, globalPoint) => {
+            delegate.rightClick(delegate, delegate.rowModel, globalPoint)
         }
     }
 
     background: AnimatedBackground {
         animationDuration: VLCStyle.duration_short
-        enabled: theme.initialized
-        color: delegate.selected ? theme.bg.highlight : theme.bg.primary
-        border.color: visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        enabled: delegate.Theme.initialized
+        color: delegate.selected ? delegate.Theme.bg.highlight : delegate.Theme.bg.primary
+        border.color: visualFocus ? delegate.Theme.visualFocus : Qt.alpha(delegate.Theme.visualFocus, 0.0)
     }
 
     contentItem: Row {
@@ -249,23 +233,17 @@ T.Control {
                 }
                 height: parent.height
 
-                TableRowDelegate.CellModel {
-                    id: cellModel
-                    rowModel: delegate.rowModel
-                    colModel: loader.modelData.model
-                    index: delegate.index
-                    currentlyFocused: delegate.visualFocus
-                    selected: delegate.selected
-                    containsMouse: delegate.hovered
-                    colorContext: theme
-                    delegateItem: delegate
-                }
-
                 Component.onCompleted: {
                     const del = modelData.model.colDelegate || delegate.defaultDelegate
                     // https://doc.qt.io/qt-6/qqmlincubator.html#details
                     const incubator = del.incubateObject(loader, {
-                            cellModel: cellModel,
+                            rowModel: Qt.binding(() => delegate.rowModel),
+                            colModel: Qt.binding(() => loader.modelData.model),
+                            index: Qt.binding(() => delegate.index),
+                            currentlyFocused: Qt.binding(() => delegate.visualFocus),
+                            selected: Qt.binding(() => delegate.selected),
+                            containsMouse: Qt.binding(() => delegate.hovered),
+                            delegate: delegate,
                             width: Qt.binding(() => loader.width),
                             height: Qt.binding(() => loader.height),
                         }, 1 /* QQmlIncubator::AsynchronousIfNested */
@@ -314,20 +292,7 @@ T.Control {
                                     === delegate._contextMenuRequestID
                                 && delegate.contextMenu.visible)
 
-                // NOTE: QTBUG-100543
-                // Hover handling in controls is blocking in Qt 6.2, meaning if this
-                // control handles the hover, delegate itself won't have its `hovered`
-                // set. Since this control is visible when delegate is hovered, there
-                // becomes an infinite loop of visibility when this control is hovered.
-
-                // 1) When delegate is hovered, delegate's hovered property becomes set.
-                // 2) This control becomes visible.
-                // 3) When this control is hovered, delegate's hovered property becomes unset.
-                // 4) This control becomes invisible. Delegate's hovered property becomes set.
-                // * Infinite loop *
-
-                // Disable hovering in this control to prevent twitching due to infinite loop:
-                hoverEnabled: MainCtx.qtQuickControlRejectsHoverEvents()
+                hoverEnabled: true
 
                 onClicked: {
                     if (!delegate.selected)

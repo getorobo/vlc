@@ -237,7 +237,7 @@ NSString * const VLCMediaSourceTableTagsSortDescriptorKey = @"tags";
 {
     [self.pathControl clearInputNodePathControlItems];
 
-    NSArray *mediaSources;
+    NSArray<VLCMediaSource *> *mediaSources;
     if (self.mediaSourceMode == VLCMediaSourceModeLAN) {
         mediaSources = VLCMediaSourceProvider.listOfLocalMediaSources;
     } else {
@@ -346,7 +346,7 @@ NSString * const VLCMediaSourceTableTagsSortDescriptorKey = @"tags";
     
     if (_mediaSourceMode == VLCMediaSourceModeLAN) {
         VLCInputNode * const rootNode = mediaSource.rootNode;
-        NSArray * const nodeChildren = rootNode.children;
+        NSArray<VLCInputNode *> * const nodeChildren = rootNode.children;
         if (nodeChildren == nil) {
             NSLog(@"No children found for media source root node: %@ cannot provide viewItem correctly", rootNode);
             return viewItem;
@@ -418,7 +418,7 @@ NSString * const VLCMediaSourceTableTagsSortDescriptorKey = @"tags";
     if (_mediaSourceMode == VLCMediaSourceModeLAN) {
         mediaSource = _mediaSources[indexPath.section];
         VLCInputNode * const rootNode = mediaSource.rootNode;
-        NSArray * const nodeChildren = rootNode.children;
+        NSArray<VLCInputNode *> * const nodeChildren = rootNode.children;
         if (nodeChildren == nil) {
             NSLog(@"No children found for media source root node: %@ cannot access item correctly", rootNode);
             return;
@@ -819,6 +819,10 @@ referenceSizeForHeaderInSection:(NSInteger)section
         } else {
             [self updateLANDeviceRecordsForMediaSource:source];
         }
+    }
+
+    if (self.childDataSource != nil) {
+        return;
     }
     
     dispatch_async(dispatch_get_main_queue(), ^{

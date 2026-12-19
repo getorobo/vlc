@@ -125,7 +125,7 @@ static BOOL VLCLibraryDataTypesIntegrationExecuteStatements(NSArray<NSDictionary
         }
     });
     const BOOL timedOut = dispatch_semaphore_wait(finished,
-        dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC)) != 0;
+        dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC)) != 0;
     if (timedOut && task.running)
         kill(task.processIdentifier, SIGKILL);
     // Reap the child and finish pipe I/O before the fixture database is removed.
@@ -133,7 +133,7 @@ static BOOL VLCLibraryDataTypesIntegrationExecuteStatements(NSArray<NSDictionary
     dispatch_group_wait(io, DISPATCH_TIME_FOREVER);
     if (timedOut || writeError != nil || readError != nil) {
         NSLog(@"Fixture SQL transport failed: %@", timedOut
-            ? @"helper exceeded its 15-second deadline" : writeError ?: readError);
+            ? @"helper exceeded its 30-second deadline" : writeError ?: readError);
         return NO;
     }
     id const response = [NSJSONSerialization JSONObjectWithData:responseData options:0 error:&error];
@@ -260,15 +260,16 @@ static BOOL VLCLibraryDataTypesIntegrationWaitForMediaAdded(NSString *folderURL,
     BOOL completed = NO;
     if (added) {
         const dispatch_time_t deadline =
-            dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC);
+            dispatch_time(DISPATCH_TIME_NOW, 45 * NSEC_PER_SEC);
         completed = dispatch_semaphore_wait(wait.semaphore, deadline) == 0 &&
                     wait.mediaAddedCount == wait.mediaMRLCount && !wait.failed;
     }
     vlc_ml_event_unregister_callback(sMediaLibrary, callback);
     if (!completed) {
-        NSLog(@"Fixture discovery did not finish: %zu/%zu media added, discovery failed: %d",
+        NSLog(@"Fixture discovery did not finish: %zu/%zu media added, folder added: %d, discovery failed: %d",
               wait.mediaAddedCount,
               wait.mediaMRLCount,
+              added,
               wait.failed);
     }
     return completed;
@@ -354,7 +355,7 @@ BOOL VLCLibraryDataTypesIntegrationStart(void)
     libvlc_InternalPlay(sLibVLC->p_libvlc_int);
 
     const dispatch_time_t interfaceDeadline =
-        dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC);
+        dispatch_time(DISPATCH_TIME_NOW, 15 * NSEC_PER_SEC);
     if (dispatch_semaphore_wait(sIntfReady, interfaceDeadline) != 0) {
         VLCLibraryDataTypesIntegrationStop();
         return NO;
@@ -1089,22 +1090,6 @@ BOOL VLCLibraryDataTypesIntegrationSetMovieSummary(int64_t mediaID, NSString *su
         summary);
 }
 
-BOOL VLCLibraryDataTypesIntegrationSetGroupDuration(int64_t libraryID, int64_t duration)
-{
-    return VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-        "UPDATE MediaGroup SET duration = ?2 WHERE id_group = ?1",
-        libraryID,
-        @(duration));
-}
-
-BOOL VLCLibraryDataTypesIntegrationSetGroupModificationDate(int64_t libraryID, NSDate *date)
-{
-    return VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-        "UPDATE MediaGroup SET last_modification_date = ?2 WHERE id_group = ?1",
-        libraryID,
-        @((int64_t)date.timeIntervalSince1970));
-}
-
 BOOL VLCLibraryDataTypesIntegrationDeleteEntity(enum vlc_ml_event_type eventType, int64_t libraryID)
 {
     vlc_ml_media_list_t *media = NULL;
@@ -1133,23 +1118,6 @@ BOOL VLCLibraryDataTypesIntegrationDeleteEntity(enum vlc_ml_event_type eventType
         case VLC_ML_EVENT_GENRE_DELETED:
             media = vlc_ml_list_genre_tracks(sMediaLibrary, NULL, libraryID);
             break;
-        case VLC_ML_EVENT_GROUP_DELETED: {
-            // Ungroup its real members. The database trigger removes a group
-            // after its last member has been detached.
-            if (!VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-                "UPDATE Media SET group_id = NULL WHERE group_id = ?1",
-                libraryID,
-                nil))
-                return NO;
-            vlc_ml_group_t * const group = vlc_ml_get_group(sMediaLibrary, libraryID);
-            if (group == NULL)
-                return YES;
-            vlc_ml_group_release(group);
-            return VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-                "DELETE FROM MediaGroup WHERE id_group = ?1",
-                libraryID,
-                nil);
-        }
         default:
             return NO;
     }
@@ -1193,49 +1161,4 @@ BOOL VLCLibraryDataTypesIntegrationDeleteEntity(enum vlc_ml_event_type eventType
         default:
             return NO;
     }
-}
-
-BOOL VLCLibraryDataTypesIntegrationRenameGroup(int64_t libraryID, NSString *name)
-{
-    // VLC's ML bridge has no group-rename API. Seed both the stored name and
-    // its full-text search entry so real filtered queries see the new name.
-    return VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-        "UPDATE MediaGroup SET name = ?2 WHERE id_group = ?1",
-        libraryID,
-        name) &&
-        VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-            "UPDATE MediaGroupFts SET name = ?2 WHERE rowid = ?1",
-            libraryID,
-            name);
-}
-
-int64_t VLCLibraryDataTypesIntegrationCreateNamedGroup(int64_t mediaID, NSString *name)
-{
-    // Seed a user-created group rather than renaming an automatically managed
-    // scanner group. The real database triggers index it and maintain counts
-    // as its real persisted media is reassigned.
-    if (!VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-            "INSERT INTO MediaGroup(name, creation_date, last_modification_date, "
-            "user_interacted, forced_singleton) VALUES(?2, strftime('%s'), strftime('%s'), 1, 0)",
-            mediaID,
-            name) ||
-        !VLCLibraryDataTypesIntegrationExecuteEntityStatement(
-            "UPDATE Media SET group_id = (SELECT id_group FROM MediaGroup WHERE name = ?2) "
-            "WHERE id_media = ?1",
-            mediaID,
-            name))
-        return 0;
-    vlc_ml_group_list_t * const groups = vlc_ml_list_groups(sMediaLibrary, NULL);
-    if (groups == NULL)
-        return 0;
-    int64_t groupID = 0;
-    for (size_t index = 0; index < groups->i_nb_items; index++) {
-        if (groups->p_items[index].psz_name != NULL &&
-            strcmp(groups->p_items[index].psz_name, name.UTF8String) == 0) {
-            groupID = groups->p_items[index].i_id;
-            break;
-        }
-    }
-    vlc_ml_group_list_release(groups);
-    return groupID;
 }

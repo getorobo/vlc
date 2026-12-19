@@ -244,6 +244,15 @@ static NSValue * _Nullable inputItemIdentifier(VLCInputItem * _Nullable const in
 {
     if (notification.object != self.displayedMediaSource)
         return;
+
+    VLCInputItem * const changedParentInputItem =
+        notification.userInfo[VLCMediaSourceChildrenParentInputItemKey];
+    VLCInputItem * const displayedInputItem = self.nodeToDisplay.inputItem;
+    if (changedParentInputItem != nil &&
+        changedParentInputItem.vlcInputItem != displayedInputItem.vlcInputItem) {
+        return;
+    }
+
     dispatch_async(dispatch_get_main_queue(), ^{
         [self clearDisplayedNodeChildrenCaches];
         // Navigation history retains inactive data sources that also receive these notifications.
@@ -313,7 +322,7 @@ static NSValue * _Nullable inputItemIdentifier(VLCInputItem * _Nullable const in
 - (nullable VLCInputNode *)inputNodeForIndexPath:(NSIndexPath *)indexPath
 {
     VLCInputNode * const rootNode = self.nodeToDisplay;
-    NSArray * const nodeChildren = rootNode.children;
+    NSArray<VLCInputNode *> * const nodeChildren = rootNode.children;
     return nodeChildren ? nodeChildren[indexPath.item] : nil;
 }
 
@@ -359,7 +368,7 @@ static NSValue * _Nullable inputItemIdentifier(VLCInputItem * _Nullable const in
                                        forIndexPath:indexPath];
 
     VLCInputNode *rootNode = _nodeToDisplay;
-    NSArray *nodeChildren = rootNode.children;
+    NSArray<VLCInputNode *> *nodeChildren = rootNode.children;
     if (nodeChildren == nil) {
         NSLog(@"No children for node %@, cannot provide correctly setup viewItem", rootNode);
         return viewItem;

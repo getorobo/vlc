@@ -18,14 +18,19 @@
 import QtQuick
 import QtQuick.Templates as T
 
-
 import VLC.MainInterface
 import VLC.Style
 
 T.ToolButton {
     id: control
 
+    // NOTE: May not be respected if font.underline is set explicitly
+    property bool underlineOnHover: false
+
+    flat: true
+
     font.pixelSize: VLCStyle.fontSize_normal
+    font.underline: underlineOnHover && (hovered || down)
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
@@ -46,20 +51,17 @@ T.ToolButton {
 
     Accessible.onPressAction: control.clicked()
 
-    readonly property ColorContext colorContext : ColorContext {
-        id: theme
-        colorSet: ColorContext.ToolButton
+    Theme.colorSet: Theme.ToolButton
 
-        enabled: control.enabled
-        focused: control.visualFocus
-        hovered: control.hovered
-        pressed: control.down
-    }
+    Theme.enabled: control.enabled
+    Theme.focused: control.visualFocus
+    Theme.hovered: control.hovered
+    Theme.pressed: control.down
 
     contentItem: T.Label {
         text: control.text
         font: control.font
-        color: theme.fg.primary
+        color: control.Theme.fg.primary
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
 
@@ -68,9 +70,16 @@ T.ToolButton {
     }
 
     background: AnimatedBackground {
-        enabled: theme.initialized
-        color: theme.bg.primary
-        border.color: visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        enabled: control.Theme.initialized
+        color: (!control.font.underline && (!control.flat || (control.enabled && (control.hovered || control.down))))
+               ? control.Theme.bg.primary : Qt.alpha(control.Theme.bg.primary, 0.0)
+        border.color: {
+            if (control.visualFocus)
+                return control.Theme.visualFocus
+            if (!control.font.underline && (!control.flat || (control.enabled && (control.hovered || control.down))))
+                return control.Theme.border
+            return Qt.alpha(control.Theme.border, 0.0)
+        }
         radius: control.radius
     }
 }

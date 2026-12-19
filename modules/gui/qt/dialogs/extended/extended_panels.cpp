@@ -31,6 +31,7 @@
 #include <algorithm>
 
 #include <QLabel>
+#include <QCheckBox>
 #include <QVariant>
 #include <QString>
 #include <QFont>
@@ -304,7 +305,7 @@ void ExtVideo::clean()
     ui.cropRightPx->setValue( 0 );
 }
 
-static QString ChangeFiltersString( qt_intf_t *p_intf, const char *psz_filter_type, const char *psz_name, bool b_add )
+static QString ChangeFiltersString( const char *psz_filter_type, const char *psz_name, bool b_add )
 {
     char *psz_chain = nullptr;
     if (const auto vout = THEMIM->getVout(); vout != nullptr)
@@ -323,8 +324,7 @@ static QString ChangeFiltersString( qt_intf_t *p_intf, const char *psz_filter_ty
     return list.join( ":" );
 }
 
-static void UpdateVFiltersString( qt_intf_t *p_intf,
-                                  const char *psz_filter_type, const char *value )
+static void UpdateVFiltersString( const char *psz_filter_type, const char *value )
 {
     /* Try to set non splitter filters on the fly */
     if( strcmp( psz_filter_type, "video-splitter" ) )
@@ -341,11 +341,11 @@ void ExtVideo::changeVFiltersString( const char *psz_name, bool b_add )
     if( psz_filter_type == NULL )
         return;
 
-    QString result = ChangeFiltersString( p_intf, psz_filter_type, psz_name, b_add );
+    QString result = ChangeFiltersString( psz_filter_type, psz_name, b_add );
 
     emit configChanged( qfu( psz_filter_type ), result );
 
-    UpdateVFiltersString( p_intf, psz_filter_type, qtu( result ) );
+    UpdateVFiltersString( psz_filter_type, qtu( result ) );
 }
 
 void ExtVideo::updateFilters()
@@ -985,7 +985,7 @@ void AudioFilterControlWidget::enable( bool b_enable )
         return;
     }
 
-    QString result = ChangeFiltersString( p_intf, "audio-filter", qtu(name),
+    QString result = ChangeFiltersString( "audio-filter", qtu(name),
                                           b_enable );
     emit configChanged( qfu("audio-filter"), result );
     vlc_player_aout_EnableFilter( p_intf->p_player, qtu(name), b_enable );
@@ -1403,6 +1403,47 @@ StereoWidener::StereoWidener( qt_intf_t *p_intf, QWidget *parent )
     build();
 }
 
+Karaoke::Karaoke( qt_intf_t *p_intf, QWidget *parent )
+    : AudioFilterControlWidget( p_intf, parent, "karaoke" )
+{
+    build();
+
+    const struct
+    {
+        const char *name;
+        QString text;
+    } guides[] =
+    {
+        { "karaoke-guide-melody", qtr("Guide melody") },
+        { "karaoke-guide-vocal",  qtr("Guide vocal") },
+    };
+    QGridLayout *layout = qobject_cast<QGridLayout *>( slidersBox->layout() );
+
+    for( const auto &guide : guides )
+    {
+        QCheckBox *box = new QCheckBox( guide.text );
+        SharedAOut p_aout = THEMIM->getAout();
+        if( p_aout && var_Type( p_aout.get(), guide.name ) != 0 )
+            box->setChecked( var_GetBool( p_aout.get(), guide.name ) );
+        else
+            box->setChecked( config_FindConfig( guide.name ) && config_GetInt( guide.name ) );
+        layout->addWidget( box, layout->rowCount(), 0, Qt::AlignLeft );
+
+        const QString name = qfu( guide.name );
+        connect( box, &QCheckBox::toggled, this, [this, p_intf, name]( bool checked ) {
+            SharedAOut p_aout = THEMIM->getAout();
+            if( p_aout )
+            {
+                if( var_Type( p_aout.get(), qtu(name) ) == 0 )
+                    var_Create( p_aout.get(), qtu(name), VLC_VAR_BOOL );
+                var_SetBool( p_aout.get(), qtu(name), checked );
+            }
+            emit configChanged( name, QVariant( checked ) );
+        } );
+    }
+    layout->setRowStretch( layout->rowCount(), 1 );
+}
+
 /**********************************************************************
  * Advanced
  **********************************************************************/
@@ -1700,9 +1741,9 @@ void SyncControls::changeVFiltersString( const char *psz_name, bool b_add )
     if( psz_filter_type == NULL )
         return;
 
-    QString result = ChangeFiltersString( p_intf, psz_filter_type, psz_name, b_add );
+    QString result = ChangeFiltersString( psz_filter_type, psz_name, b_add );
 
-    UpdateVFiltersString( p_intf, psz_filter_type, qtu( result ) );
+    UpdateVFiltersString( psz_filter_type, qtu( result ) );
 }
 
 

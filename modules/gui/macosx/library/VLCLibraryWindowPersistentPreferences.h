@@ -32,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment homeLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment favoritesLibraryViewMode;
+@property (readwrite, nonatomic) VLCLibraryViewModeSegment historyLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment videoLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment showsLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment moviesLibraryViewMode;
@@ -44,7 +45,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment videoOnlyPlaylistLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment browseLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment streamLibraryViewMode;
-@property (readwrite, nonatomic) VLCLibraryViewModeSegment groupsLibraryViewMode;
 @property (readwrite, nonatomic) VLCLibraryViewModeSegment searchLibraryViewMode;
 
 @end

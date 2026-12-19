@@ -20,6 +20,7 @@ import QtQuick.Window
 
 import VLC.MainInterface
 import VLC.Util
+import VLC.Widgets as Widgets
 
 // This item provides the novel "Dual Kawase" effect [1], which offers a very ideal
 // balance of quality and performance. It has been used by many applications since
@@ -237,7 +238,7 @@ Item {
         }
     }
 
-    component DefaultShaderEffect : ShaderEffect {
+    component DefaultShaderEffect : Widgets.DefaultShaderEffect {
         id: shaderEffect
 
         required property Item source
@@ -250,8 +251,10 @@ Item {
         // cullMode: ShaderEffect.BackFaceCulling // QTBUG-136611 (Layering breaks culling with OpenGL)
 
         // Maybe we should have vertex shader unconditionally, and calculate the half pixel there instead of fragment shader?
-        vertexShader: (subRect.width > 0.0 && subRect.height > 0.0) ? "qrc:///shaders/SubTexture.vert.qsb"
-                                                                    : ""
+        Binding on vertexShader {
+            when: (subRect.width > 0.0 && subRect.height > 0.0)
+            value: "qrc:///shaders/SubTexture.vert.qsb"
+        }
 
         supportsAtlasTextures: true
 
@@ -312,9 +315,6 @@ Item {
         wrapMode: (root.mode === DualKawaseBlur.Mode.TwoPass) ? root.visualWrapMode : ShaderEffectSource.ClampToEdge
 
         function scheduleChainedUpdate() {
-            if (!ds1layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             // Common for both four and two pass mode:
             ds1layer.parent = root
             ds1layer.scheduleUpdate()
@@ -363,9 +363,6 @@ Item {
         property bool inhibitParent: false
 
         function scheduleChainedUpdate() {
-            if (!ds2layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             if (root._window) {
                 root._window.afterAnimating.disconnect(ds2layer, ds2layer.scheduleChainedUpdate)
             }
@@ -417,9 +414,6 @@ Item {
         property bool inhibitParent: false
 
         function scheduleChainedUpdate() {
-            if (!ds3layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             if (root._window) {
                 root._window.afterAnimating.disconnect(ds3layer, ds3layer.scheduleChainedUpdate)
             }
@@ -467,9 +461,6 @@ Item {
         property bool inhibitParent: false
 
         function scheduleChainedUpdate() {
-            if (!us0layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             if (root._window) {
                 root._window.afterAnimating.disconnect(us0layer, us0layer.scheduleChainedUpdate)
             }
@@ -551,9 +542,6 @@ Item {
         wrapMode: (root.mode !== DualKawaseBlur.Mode.TwoPass) ? root.visualWrapMode : ShaderEffectSource.ClampToEdge
 
         function scheduleChainedUpdate() {
-            if (!us1layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             if (root._window) {
                 root._window.afterAnimating.disconnect(us1layer, us1layer.scheduleChainedUpdate)
             }
@@ -572,9 +560,6 @@ Item {
         }
 
         function releaseResourcesOfIntermediateLayers() {
-            if (!ds1layer || !ds2layer) // context is lost, Qt bug (reproduced with 6.2)
-                return
-
             if (root._window) {
                 root._window.afterAnimating.disconnect(us1layer, us1layer.releaseResourcesOfIntermediateLayers)
                 root._window = null

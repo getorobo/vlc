@@ -76,7 +76,7 @@ typedef struct
     bool b_eac3;
 
     unsigned int i_channels;
-    unsigned int i_channels_conf;
+    vlc_channel_mask i_channels_conf;
     unsigned int i_chan_mode;
     unsigned int i_rate;
     unsigned int i_bitrate;
@@ -129,7 +129,7 @@ static inline int vlc_a52_ParseAc3BitstreamInfo( struct vlc_a52_bitstream_info *
 
 static inline int vlc_a52_header_ParseAc3( vlc_a52_header_t *p_header,
                                            const uint8_t *p_buf,
-                                           const uint32_t *p_acmod,
+                                           const vlc_channel_mask *p_acmod,
                                            const unsigned *pi_fscod_samplerates )
 {
     if( vlc_a52_ParseAc3BitstreamInfo( &p_header->bs,
@@ -195,6 +195,8 @@ static inline int vlc_a52_header_ParseAc3( vlc_a52_header_t *p_header,
         p_header->i_chan_mode |= AOUT_CHANMODE_DOLBYSTEREO;
     if( bs->i_acmod == 0 )
         p_header->i_chan_mode |= AOUT_CHANMODE_DUALMONO;
+    if( bs->i_bsmod == 7 && bs->i_acmod >= 3 )
+        p_header->i_chan_mode |= AOUT_CHANMODE_KARAOKE;
 
     if( bs->i_lfeon )
         p_header->i_channels_conf |= AOUT_CHAN_LFE;
@@ -330,7 +332,7 @@ static inline int vlc_a52_ParseEac3BitstreamInfo( struct vlc_a52_bitstream_info 
 
 static inline int vlc_a52_header_ParseEac3( vlc_a52_header_t *p_header,
                                             const uint8_t *p_buf,
-                                            const uint32_t *p_acmod,
+                                            const vlc_channel_mask *p_acmod,
                                             const unsigned *pi_fscod_samplerates )
 {
     if( vlc_a52_ParseEac3BitstreamInfo( &p_header->bs,
@@ -378,13 +380,13 @@ static inline int vlc_a52_header_ParseEac3( vlc_a52_header_t *p_header,
 static inline int vlc_a52_header_Parse( vlc_a52_header_t *p_header,
                                         const uint8_t *p_buffer, int i_buffer )
 {
-    static const uint32_t p_acmod[8] = {
+    static const vlc_channel_mask p_acmod[8] = {
         AOUT_CHANS_2_0,
         AOUT_CHAN_CENTER,
         AOUT_CHANS_2_0,
         AOUT_CHANS_3_0,
-        AOUT_CHANS_FRONT | AOUT_CHAN_REARCENTER, /* 2F1R */
-        AOUT_CHANS_FRONT | AOUT_CHANS_CENTER,    /* 3F1R */
+        AOUT_CHANS_3_0_BACK,                     /* 2F1R */
+        AOUT_CHANS_4_0_BACK,                     /* 3F1R */
         AOUT_CHANS_4_0,
         AOUT_CHANS_5_0,
     };

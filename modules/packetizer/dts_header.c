@@ -158,7 +158,7 @@ static unsigned int dca_get_bitrate( uint8_t i_rate )
     return p_dca_bitrates[i_rate];
 }
 
-static uint16_t dca_get_channels( uint8_t i_amode, bool b_lfe,
+static vlc_channel_mask dca_get_channels( uint8_t i_amode, bool b_lfe,
                                   uint16_t *p_chan_mode )
 {
     /* See ETSI TS 102 114, table 5-4
@@ -180,12 +180,12 @@ static uint16_t dca_get_channels( uint8_t i_amode, bool b_lfe,
      * 0F: CL + C + CR + L + R + SL + S + SR
      * 10-3F: user defined */
 
-    uint16_t i_physical_channels;
+    vlc_channel_mask i_physical_channels;
 
     switch( i_amode )
     {
         case 0x0:
-            i_physical_channels = AOUT_CHAN_CENTER;
+            i_physical_channels = AOUT_CHANS_MONO;
             break;
         case 0x1:
             i_physical_channels = AOUT_CHANS_FRONT;
@@ -200,10 +200,10 @@ static uint16_t dca_get_channels( uint8_t i_amode, bool b_lfe,
             i_physical_channels = AOUT_CHANS_3_0;
             break;
         case 0x6:
-            i_physical_channels = AOUT_CHANS_FRONT | AOUT_CHAN_REARCENTER;
+            i_physical_channels = AOUT_CHANS_3_0_BACK;
             break;
         case 0x7:
-            i_physical_channels = AOUT_CHANS_4_CENTER_REAR;
+            i_physical_channels = AOUT_CHANS_4_0_BACK;
             break;
         case 0x8:
             i_physical_channels = AOUT_CHANS_4_0;
@@ -216,8 +216,7 @@ static uint16_t dca_get_channels( uint8_t i_amode, bool b_lfe,
             i_physical_channels = AOUT_CHANS_6_0;
             break;
         case 0xC:
-            i_physical_channels = AOUT_CHANS_CENTER | AOUT_CHANS_FRONT
-                                | AOUT_CHANS_REAR;
+            i_physical_channels = AOUT_CHANS_6_0_BACK;
             break;
         case 0xD:
             i_physical_channels = AOUT_CHANS_7_0;
@@ -237,14 +236,14 @@ static uint16_t dca_get_channels( uint8_t i_amode, bool b_lfe,
 }
 
 static uint8_t dca_get_LBR_channels( uint16_t nuSpkrActivityMask,
-                                     uint16_t *pi_chans )
+                                     vlc_channel_mask *pi_chans )
 {
-    uint16_t i_physical_channels = 0;
+    vlc_channel_mask i_physical_channels = 0;
     uint8_t i_channels = 0;
 
     static const struct
     {
-        int phy;
+        vlc_channel_mask phy;
         uint8_t nb;
     } bitmask[16] = {
          /* table 7-10 */

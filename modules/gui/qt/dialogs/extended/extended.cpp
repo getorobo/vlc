@@ -87,6 +87,10 @@ ExtendedDialog::ExtendedDialog( qt_intf_t *_p_intf )
     connect( stereowiden, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
     audioTab->addTab( stereowiden, qtr( "Stereo Widener" ) );
 
+    Karaoke *karaoke = new Karaoke( p_intf, audioTab );
+    connect( karaoke, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
+    audioTab->addTab( karaoke, qtr( "Karaoke" ) );
+
     QWidget *advancedTab = new QWidget;
     QGridLayout *advancedTabLayout = new QGridLayout;
 
@@ -218,6 +222,8 @@ void ExtendedDialog::saveConfig()
     for( QHash<QString, QVariant>::iterator i = hashConfig->begin();
          i != hashConfig->end(); ++i )
     {
+        if( !config_FindConfig( qtu(i.key()) ) )
+            continue;
         QVariant &value = i.value();
         switch( static_cast<QMetaType::Type>(value.typeId()) )
         {

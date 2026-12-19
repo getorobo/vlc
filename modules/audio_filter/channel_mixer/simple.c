@@ -33,6 +33,8 @@
 #include <vlc_filter.h>
 #include <vlc_block.h>
 
+#include <stdbit.h>
+
 /*****************************************************************************
  * Module descriptor
  *****************************************************************************/
@@ -173,14 +175,14 @@ static void DoWork_3_x_to_1_0( filter_t * p_filter,  block_t * p_in_buf, block_t
 }
 
 static void DoWork_2_x_to_1_0( filter_t * p_filter,  block_t * p_in_buf, block_t * p_out_buf ) {
-    VLC_UNUSED(p_filter);
+    const size_t input_stride = stdc_count_ones( p_filter->fmt_in.audio.i_physical_channels );
     float *p_dest = (float *)p_out_buf->p_buffer;
     const float *p_src = (const float *)p_in_buf->p_buffer;
     for( int i = p_in_buf->i_nb_samples; i--; )
     {
         *p_dest++ = p_src[0] / 2 + p_src[1] / 2;
 
-        p_src += 2;
+        p_src += input_stride;
     }
 }
 
@@ -220,6 +222,10 @@ static void DoWork_5_x_to_4_0( filter_t * p_filter,  block_t * p_in_buf, block_t
 static void DoWork_7_x_to_5_x( filter_t * p_filter,  block_t * p_in_buf, block_t * p_out_buf ) {
     float *p_dest = (float *)p_out_buf->p_buffer;
     const float *p_src = (const float *)p_in_buf->p_buffer;
+    bool in_lfe = (p_filter->fmt_in.audio.i_physical_channels & AOUT_CHAN_LFE) != 0;
+    bool out_lfe = (p_filter->fmt_out.audio.i_physical_channels & AOUT_CHAN_LFE) != 0;
+    int stride = 7 + in_lfe;
+
     for( int i = p_in_buf->i_nb_samples; i--; )
     {
         *p_dest++ = p_src[0];
@@ -227,20 +233,17 @@ static void DoWork_7_x_to_5_x( filter_t * p_filter,  block_t * p_in_buf, block_t
         *p_dest++ = (p_src[2] + p_src[4]) * 0.5f;
         *p_dest++ = (p_src[3] + p_src[5]) * 0.5f;
         *p_dest++ = p_src[6];
-
-        p_src += 7;
-
-        if( p_filter->fmt_in.audio.i_physical_channels & AOUT_CHAN_LFE &&
-            p_filter->fmt_out.audio.i_physical_channels & AOUT_CHAN_LFE )
-            *p_dest++ = *p_src++;
-        else if( p_filter->fmt_in.audio.i_physical_channels & AOUT_CHAN_LFE ) p_src++;
+        if( out_lfe )
+            *(p_dest++) = in_lfe ? p_src[7] : 0.f;
+        p_src += stride;
     }
 }
 
 static void DoWork_6_1_to_5_x( filter_t * p_filter,  block_t * p_in_buf, block_t * p_out_buf ) {
-    VLC_UNUSED(p_filter);
     float *p_dest = (float *)p_out_buf->p_buffer;
     const float *p_src = (const float *)p_in_buf->p_buffer;
+    bool out_lfe = (p_filter->fmt_out.audio.i_physical_channels & AOUT_CHAN_LFE) != 0;
+
     for( int i = p_in_buf->i_nb_samples; i--; )
     {
         *p_dest++ = p_src[0];
@@ -248,11 +251,9 @@ static void DoWork_6_1_to_5_x( filter_t * p_filter,  block_t * p_in_buf, block_t
         *p_dest++ = (p_src[2] + p_src[4]) * 0.5f;
         *p_dest++ = (p_src[3] + p_src[4]) * 0.5f;
         *p_dest++ = p_src[5];
-
-        p_src += 6;
-
-        /* We always have LFE here */
-        *p_dest++ = *p_src++;
+        if( out_lfe )
+            *(p_dest++) = p_src[6]; // input always has LFE here
+        p_src += 7;
     }
 }
 
@@ -277,15 +278,15 @@ static int OpenFilter( vlc_object_t *p_this )
         aout_FormatNbChannels( &p_filter->fmt_in.audio) < 2 )
         return VLC_EGENERIC;
 
-    uint32_t input = p_filter->fmt_in.audio.i_physical_channels;
-    uint32_t output = p_filter->fmt_out.audio.i_physical_channels;
+    vlc_channel_mask input = p_filter->fmt_in.audio.i_physical_channels;
+    vlc_channel_mask output = p_filter->fmt_out.audio.i_physical_channels;
 
     /* Short circuit the common case of not remixing */
     if( input == output )
         return VLC_EGENERIC;
 
     const bool b_input_6_1 = input == AOUT_CHANS_6_1_MIDDLE;
-    const bool b_input_4_center_rear = input == AOUT_CHANS_4_CENTER_REAR;
+    const bool b_input_4_center_rear = input == AOUT_CHANS_4_0_BACK;
 
     input &= ~AOUT_CHAN_LFE;
 
@@ -299,7 +300,7 @@ static int OpenFilter( vlc_object_t *p_this )
      * TODO: We don't support any 6.x input
      * TODO: We don't support 4.0 rear and 4.0 middle
      */
-    if( output == AOUT_CHAN_CENTER )
+    if( output == AOUT_CHANS_MONO )
     {
         if( b_input_7_x )
             do_work = GET_WORK(7_x,1_0);
@@ -309,7 +310,7 @@ static int OpenFilter( vlc_object_t *p_this )
             do_work = GET_WORK(4_0,1_0);
         else if( b_input_3_x )
             do_work = GET_WORK(3_x,1_0);
-        else
+        else if( stdc_count_ones( input ) == 2 )
             do_work = GET_WORK(2_x,1_0);
     }
     else if( output == AOUT_CHANS_2_0 )

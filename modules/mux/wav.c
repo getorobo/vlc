@@ -163,13 +163,12 @@ static int AddStream( sout_mux_t *p_mux, sout_input_t *p_input )
     p_sys->i_channel_mask = 0;
     if( p_input->p_fmt->audio.i_physical_channels )
     {
-        for( unsigned i = 0; pi_vlc_chan_order_wg4[i]; i++ )
-            if( p_input->p_fmt->audio.i_physical_channels & pi_vlc_chan_order_wg4[i])
-                p_sys->i_channel_mask |= pi_vlc_chan_order_wg4[i];
+        p_sys->i_channel_mask =
+            VLCToWindowsSpeakers( p_input->p_fmt->audio.i_physical_channels );
 
         p_sys->i_chans_to_reorder =
-            aout_CheckChannelReorder( NULL, pi_channels_aout,
-                                      p_sys->i_channel_mask,
+            aout_CheckChannelReorder( NULL, vlc_wave_channel_order,
+                                      p_input->p_fmt->audio.i_physical_channels,
                                       p_sys->pi_chan_table );
 
         msg_Dbg( p_mux, "channel mask: %x, reordering: %u",

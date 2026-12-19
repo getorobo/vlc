@@ -50,6 +50,8 @@
 #include <vlc_block_helper.h>
 #include <vlc_bits.h>
 
+#include "../demux/windows_audio_commons.h"
+
 #if defined(FLAC_API_VERSION_CURRENT) && FLAC_API_VERSION_CURRENT >= 8
 #   define USE_NEW_FLAC_API
 #endif
@@ -76,24 +78,17 @@ typedef struct
     bool b_stream_info;
 } decoder_sys_t;
 
-static const int pi_channels_maps[FLAC__MAX_CHANNELS + 1] =
+static const vlc_channel_mask pi_channels_maps[FLAC__MAX_CHANNELS + 1] =
 {
     0,
-    AOUT_CHAN_CENTER,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT,
-    AOUT_CHAN_CENTER | AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT | AOUT_CHAN_REARLEFT
-     | AOUT_CHAN_REARRIGHT,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT | AOUT_CHAN_CENTER
-     | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT | AOUT_CHAN_CENTER
-     | AOUT_CHAN_REARLEFT | AOUT_CHAN_REARRIGHT | AOUT_CHAN_LFE,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT | AOUT_CHAN_CENTER
-     | AOUT_CHAN_REARCENTER | AOUT_CHAN_MIDDLELEFT| AOUT_CHAN_MIDDLERIGHT
-     | AOUT_CHAN_LFE,
-    AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT | AOUT_CHAN_CENTER | AOUT_CHAN_REARLEFT
-     | AOUT_CHAN_REARRIGHT | AOUT_CHAN_MIDDLELEFT | AOUT_CHAN_MIDDLERIGHT
-     | AOUT_CHAN_LFE
+    AOUT_CHANS_MONO,
+    AOUT_CHANS_2_0,
+    AOUT_CHANS_3_0,
+    AOUT_CHANS_4_0,
+    AOUT_CHANS_5_0,
+    AOUT_CHANS_5_1,
+    AOUT_CHANS_6_1_MIDDLE,
+    AOUT_CHANS_7_1
 };
 
 /* XXX it supposes our internal format is WG4 */
@@ -108,35 +103,6 @@ static const uint8_t ppi_reorder[1+FLAC__MAX_CHANNELS][FLAC__MAX_CHANNELS] =
     { 0, 1, 4, 5, 2, 3 },
     { 0, 1, 5, 6, 4, 2, 3 },
     { 0, 1, 6, 7, 4, 5, 2, 3 },
-};
-
-/* Flac uses same order as waveformatex */
-#define MAPPED_WFX_CHANNELS 9
-static const uint32_t wfx_remapping[MAPPED_WFX_CHANNELS][2] =
-{
-    { WAVE_SPEAKER_FRONT_LEFT,              AOUT_CHAN_LEFT },
-    { WAVE_SPEAKER_FRONT_RIGHT,             AOUT_CHAN_RIGHT },
-    { WAVE_SPEAKER_FRONT_CENTER,            AOUT_CHAN_CENTER },
-    { WAVE_SPEAKER_LOW_FREQUENCY,           AOUT_CHAN_LFE },
-    { WAVE_SPEAKER_BACK_LEFT,               AOUT_CHAN_REARLEFT },
-    { WAVE_SPEAKER_BACK_RIGHT,              AOUT_CHAN_REARRIGHT },
-    { WAVE_SPEAKER_BACK_CENTER,             AOUT_CHAN_REARCENTER },
-    { WAVE_SPEAKER_SIDE_LEFT,               AOUT_CHAN_MIDDLELEFT },
-    { WAVE_SPEAKER_SIDE_RIGHT,              AOUT_CHAN_MIDDLERIGHT },
-};
-
-static const uint32_t wfx_chans_order[MAPPED_WFX_CHANNELS + 1] =
-{
-    AOUT_CHAN_LEFT,
-    AOUT_CHAN_RIGHT,
-    AOUT_CHAN_CENTER,
-    AOUT_CHAN_LFE,
-    AOUT_CHAN_REARLEFT,
-    AOUT_CHAN_REARRIGHT,
-    AOUT_CHAN_REARCENTER,
-    AOUT_CHAN_MIDDLELEFT,
-    AOUT_CHAN_MIDDLERIGHT,
-    0
 };
 
 /*****************************************************************************
@@ -343,17 +309,7 @@ static void DecoderMetadataCallback( const FLAC__StreamDecoder *decoder,
                     if( i_wfxchannels > 0 && i_wfxchannels <= AOUT_CHAN_MAX )
                     {
                         /* Create the vlc bitmap from wfx channels */
-                        uint32_t i_vlcmask = 0;
-                        for( uint32_t i_chan = 1; i_chan && i_chan <= i_wfxmask; i_chan <<= 1 )
-                        {
-                            if( (i_chan & i_wfxmask) == 0 )
-                                continue;
-                            for( size_t j=0; j<MAPPED_WFX_CHANNELS; j++ )
-                            {
-                                if( wfx_remapping[j][0] == i_chan )
-                                    i_vlcmask |= wfx_remapping[j][1];
-                            }
-                        }
+                        vlc_channel_mask i_vlcmask = windowsSpeakersToVLC( i_wfxmask );
                         /* Check if we have the 1 to 1 mapping */
                         if( stdc_count_ones(i_vlcmask) != i_wfxchannels )
                         {
@@ -363,7 +319,7 @@ static void DecoderMetadataCallback( const FLAC__StreamDecoder *decoder,
 
                         /* Compute the remapping */
                         uint8_t neworder[AOUT_CHAN_MAX] = {0};
-                        aout_CheckChannelReorder( wfx_chans_order, NULL,
+                        aout_CheckChannelReorder( vlc_wave_channel_order, NULL,
                                                   i_vlcmask, neworder );
 
                         /* /!\ Invert our source/dest reordering,

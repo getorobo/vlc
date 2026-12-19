@@ -21,6 +21,7 @@ import QtQuick.Window
 
 import VLC.MainInterface
 import VLC.Util
+import VLC.Widgets
 
 // This item can be used as a layer effect.
 // The purpose of this item is to apply an effect to a partial
@@ -160,7 +161,7 @@ Item {
 
     // This item displays the item with the rect denoted by effectRect
     // being transparent (only when blending is set):
-    ShaderEffect {
+    DefaultShaderEffect {
         id: sourceProxy
 
         x: root.sourceVisualRect.x
@@ -170,10 +171,7 @@ Item {
 
         smooth: false
 
-        // WARNING: Switching the source should be fine, but old Qt (Qt 6.2.13) seems to break the interface
-        //          in this case. The indirection does not use sub-rect if it is not relevant, so in this
-        //          case it would act as a dummy indirection to prevent the Qt bug.
-        readonly property Item source: ((MainCtx.qtVersion() < MainCtx.qtVersionCheck(6, 4, 2)) || useSubTexture) ? sourceVisualTextureProviderIndirection : root.source
+        readonly property Item source: (useSubTexture ? sourceVisualTextureProviderIndirection : root.source)
 
         readonly property var discardRects: {
             let ret = []

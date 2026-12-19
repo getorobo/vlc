@@ -449,8 +449,15 @@ static int OpenCommon( demux_t *p_demux,
 
     es_format_t fmt;
 
-    DEMUX_INIT_COMMON(); p_sys = p_demux->p_sys;
-    memset( p_sys, 0, sizeof( demux_sys_t ) );
+    p_demux->pf_read = NULL;
+    p_demux->pf_block = NULL;
+    p_demux->pf_seek = NULL;
+    p_demux->pf_control = Control;
+    p_demux->pf_demux = Demux;
+    p_demux->p_sys = calloc( 1, sizeof( demux_sys_t ) );
+    if( unlikely(!p_demux->p_sys) )
+        return VLC_ENOMEM;
+    p_sys = p_demux->p_sys;
     p_sys->codec = *p_codec;
     p_sys->p_es = NULL;
     p_sys->b_start = true;
@@ -1438,7 +1445,9 @@ static int ID3TAG_Parse_Handler( uint32_t i_tag, const uint8_t *p_payload, size_
     }
     else if ( i_tag == VLC_FOURCC('C', 'H', 'A', 'P') && i_payload >= 17 )
     {
-        char *psz_title = strndup( (const char *)p_payload, i_payload - 16 );
+        /* The element ID and its terminator are followed by 16 bytes of
+         * start/end times and offsets */
+        char *psz_title = strndup( (const char *)p_payload, i_payload - 17 );
         size_t i_offset = psz_title ? strlen( psz_title ) : 0;
         if( p_payload[i_offset] != 0 )
         {

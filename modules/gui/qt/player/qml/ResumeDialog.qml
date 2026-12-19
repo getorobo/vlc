@@ -20,7 +20,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-
 import VLC.MainInterface
 import VLC.Player
 import VLC.Style
@@ -68,6 +67,22 @@ FocusScope {
         }
     }
 
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        context: Qt.WindowShortcut
+        enabled: continueBtn.visible && !closeBtn.visualFocus
+        autoRepeat: false
+        onActivated: continueBtn.click()
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: closeBtn.visible
+        autoRepeat: false
+        onActivated: hideResumePanel()
+    }
+
     Connections {
         target: Player
         function onCanRestorePlaybackChanged() {
@@ -79,11 +94,7 @@ FocusScope {
         }
     }
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Window
-    }
-
+    Theme.colorSet: Theme.Window
 
     Component.onCompleted: {
         if (Player.canRestorePlayback) {
@@ -110,7 +121,7 @@ FocusScope {
         anchors.top: parent.top
         anchors.left: parent.left
 
-        color: theme.fg.primary
+        color: resumePanel.Theme.fg.primary
         font.pixelSize: VLCStyle.fontSize_normal
         font.bold: true
         wrapMode: Text.Wrap
@@ -130,7 +141,7 @@ FocusScope {
         AccessibleCompat.id: "resumeContinueButton"
 
         font.bold: true
-        color: theme.fg.primary
+        color: resumePanel.Theme.fg.primary
         focus: true
         onClicked: {
             Player.restorePlaybackPos()
@@ -154,7 +165,7 @@ FocusScope {
         AccessibleCompat.id: "resumeDismissButton"
 
         font.bold: true
-        color: theme.fg.primary
+        color: resumePanel.Theme.fg.primary
         onClicked: hideResumePanel()
 
         Navigation.parentItem: resumePanel
@@ -168,15 +179,8 @@ FocusScope {
             name: "small"
 
             PropertyChanges {
-                target: label
-
-                width: resumePanel.maxWidth
-            }
-
-            PropertyChanges {
-                target: continueBtn
-
-                anchors.leftMargin: -VLCStyle.margin_xsmall
+                label.width: resumePanel.maxWidth
+                continueBtn.anchors.leftMargin: -VLCStyle.margin_xsmall
             }
 
             AnchorChanges {

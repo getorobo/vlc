@@ -21,7 +21,6 @@ import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtQuick.Window
 
-
 import VLC.MainInterface
 import VLC.Style
 import VLC.PlayerControls
@@ -52,10 +51,7 @@ FocusScope{
     property bool showToolbar: false
     property bool pinControls: false
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Window
-    }
+    Theme.colorSet: Theme.Window
 
     // Private
 
@@ -150,7 +146,6 @@ FocusScope{
             playlistGroup.anchors.topMargin = 0
             playlistGroup.extraRightMargin = Qt.binding(function() { return width - csdDecorations.x })
 
-
             implicitHeight = lineHeight
             offset += lineHeight
 
@@ -227,7 +222,6 @@ FocusScope{
         anchors.leftMargin: root.sideMargin
         anchors.right: root.showCSD ? csdDecorations.left : parent.right
 
-
         visible: root.showToolbar
         enabled: root.showToolbar
 
@@ -270,7 +264,7 @@ FocusScope{
             visible: (root._showTopBar && root.resumeVisible === false)
 
             implicitHeight: VLCStyle.icon_banner + VLCStyle.margin_xxsmall * 2
-            implicitWidth: backBtn.implicitWidth + logo.implicitWidth + VLCStyle.margin_xxsmall
+            implicitWidth: backBtn.implicitWidth + (logo.visible ? logo.implicitWidth : 0.0) + VLCStyle.margin_xxsmall
 
             Widgets.IconToolButton {
                 id: backBtn
@@ -301,7 +295,9 @@ FocusScope{
                 anchors.left: backBtn.right
                 anchors.leftMargin: VLCStyle.margin_xxsmall
 
-                color: theme.accent
+                color: root.Theme.accent
+
+                visible: MainCtx.clientSideDecoration
             }
         }
 
@@ -316,7 +312,7 @@ FocusScope{
                 - VLCStyle.applicationHorizontalMargin
                 - VLCStyle.margin_large
 
-            colorContext.palette: theme.palette
+            Theme.palette: root.Theme.palette
 
             Navigation.parentItem: rootPlayer
 
@@ -353,7 +349,7 @@ FocusScope{
         rightPadding: VLCStyle.margin_small
 
         text: root.title
-        color: theme.fg.primary
+        color: root.Theme.fg.primary
         font.pixelSize: VLCStyle.dp(13, VLCStyle.scale)
         font.weight: Font.DemiBold
         elide: Text.ElideRight
@@ -392,7 +388,7 @@ FocusScope{
 
         text: root.title
         horizontalAlignment: Text.AlignLeft
-        color: theme.fg.primary
+        color: root.Theme.fg.primary
         font.weight: Font.DemiBold
         font.pixelSize: VLCStyle.dp(18, VLCStyle.scale)
         elide: Text.ElideRight

@@ -66,6 +66,7 @@ typedef struct
 {
     /* Program context */
     input_source_t *source;
+    struct vlc_input_es_out *out;
 
     /* Program ID */
     int i_id;
@@ -229,6 +230,7 @@ typedef struct
 
     /* Used for buffering */
     bool        b_buffering;
+    vlc_tick_t  i_video_fade_in; /* until the first buffering is done */
     vlc_tick_t  i_buffering_extra_initial;
     vlc_tick_t  i_buffering_extra_stream;
     vlc_tick_t  i_buffering_extra_system;
@@ -241,6 +243,7 @@ typedef struct
     int         i_prev_stream_level;
 
     unsigned    cc_decoder;
+    vlc_tick_t  video_fade_out;
 
     enum vlc_mouse_pause_policy mouse_pause_policy;
 
@@ -1165,6 +1168,19 @@ static void EsOutChangePosition(es_out_sys_t *p_sys,
 
     input_SendEventCache( p_sys->p_input, 0.0 );
 
+    es_out_pgrm_t *pgrm;
+    vlc_list_foreach(pgrm, &p_sys->programs, node)
+    {
+        input_clock_Reset(pgrm->p_input_clock);
+        if (pgrm->clocks.input != NULL)
+        {
+            vlc_clock_Lock(pgrm->clocks.input);
+            pgrm->i_last_pcr = VLC_TICK_INVALID;
+            vlc_clock_Reset(pgrm->clocks.input);
+            vlc_clock_Unlock(pgrm->clocks.input);
+        }
+    }
+
     foreach_es_then_es_slaves(p_es)
     {
         if( p_es->p_dec != NULL )
@@ -1179,19 +1195,6 @@ static void EsOutChangePosition(es_out_sys_t *p_sys,
             }
         }
         p_es->i_pts_level = VLC_TICK_INVALID;
-    }
-
-    es_out_pgrm_t *pgrm;
-    vlc_list_foreach(pgrm, &p_sys->programs, node)
-    {
-        input_clock_Reset(pgrm->p_input_clock);
-        if (pgrm->clocks.input != NULL)
-        {
-            vlc_clock_Lock(pgrm->clocks.input);
-            pgrm->i_last_pcr = VLC_TICK_INVALID;
-            vlc_clock_Reset(pgrm->clocks.input);
-            vlc_clock_Unlock(pgrm->clocks.input);
-        }
     }
 
     p_sys->b_buffering = true;
@@ -1276,6 +1279,7 @@ static void EsOutDecodersStopBuffering(es_out_sys_t *p_sys, bool b_forced)
     msg_Dbg( p_sys->p_input, "Stream buffering done (%d ms in %d ms)",
               (int)MS_FROM_VLC_TICK(i_stream_duration), (int)MS_FROM_VLC_TICK(i_system_duration) );
     p_sys->b_buffering = false;
+    p_sys->i_video_fade_in = 0;
     p_sys->i_preroll_end = -1;
     p_sys->i_prev_stream_level = -1;
 
@@ -1416,13 +1420,33 @@ static void EsOutProgramChangePause(es_out_sys_t *p_sys, bool b_paused, vlc_tick
 {
     es_out_pgrm_t *pgrm;
 
+    /* We need to pause the input clock, then the vlc_clock, and only
+     * unpause in the reverse order, so that the following operation are
+     * properly ordered:
+     *  - input clock is paused, the date is registered
+     *  - vlc_clock is paused, the date is registered
+     *  - ...
+     *  - vlc_clock is unpaused, the proper offsets are applied
+     *  - input_clock in unpaused, a new point is emitted right after
+     *
+     * Without this ordering for unpausing, the pause duration is accounted
+     * twice by the vlc_clock since the input clock point is registered while
+     * pause is in place in the vlc_clock, so it also gets the offset.
+     *
+     * Technically, pausing the input clock after has no harmful
+     * consequences currently, but is still semantically more correct.
+     * */
     vlc_list_foreach(pgrm, &p_sys->programs, node)
     {
-        input_clock_ChangePause(pgrm->p_input_clock, b_paused, i_date);
+        if (b_paused)
+            input_clock_ChangePause(pgrm->p_input_clock, b_paused, i_date);
 
         vlc_clock_main_Lock(pgrm->clocks.main);
         vlc_clock_main_ChangePause(pgrm->clocks.main, i_date, b_paused);
         vlc_clock_main_Unlock(pgrm->clocks.main);
+
+        if (!b_paused)
+            input_clock_ChangePause(pgrm->p_input_clock, b_paused, i_date);
     }
 }
 
@@ -1563,12 +1587,15 @@ ClockListenerUpdate(void *opaque, vlc_tick_t ck_system,
                     vlc_tick_t ck_stream, double rate, bool discontinuity)
 {
     es_out_pgrm_t *pgrm = opaque;
+    es_out_sys_t *p_sys = PRIV(&pgrm->out->out);
+    vlc_mutex_assert(&p_sys->lock);
     assert(pgrm->clocks.input != NULL);
     vlc_clock_Lock(pgrm->clocks.input);
 
     if (discontinuity)
     {
-        const vlc_tick_t current_date = vlc_tick_now();
+        const vlc_tick_t current_date = EsOutIsPaused(p_sys)
+                                      ? p_sys->i_pause_date : vlc_tick_now();
         vlc_clock_main_SetFirstPcr(pgrm->clocks.main, current_date, ck_stream);
     }
 
@@ -1797,6 +1824,7 @@ static es_out_pgrm_t *EsOutProgramAdd(es_out_sys_t *p_sys, input_source_t *sourc
 
     /* Init */
     p_pgrm->source = source;
+    p_pgrm->out = &p_sys->out;
     p_pgrm->i_id = i_group;
     p_pgrm->i_es = 0;
     p_pgrm->b_selected = false;
@@ -2637,6 +2665,7 @@ static void EsOutCreateDecoder(es_out_sys_t *p_sys, es_out_id_t *p_es)
         .sout = priv->p_sout,
         .input_type = p_sys->input_type,
         .hw_dec = priv->hw_dec,
+        .video_fade_in = p_sys->i_video_fade_in,
         .cc_decoder = p_sys->cc_decoder,
         .cbs = &decoder_cbs,
         .cbs_data = p_es,
@@ -3723,9 +3752,10 @@ static int EsOutVaControlLocked(es_out_sys_t *p_sys, input_source_t *source,
         const bool b_low_delay = priv->b_low_delay;
         bool b_extra_buffering_allowed = !b_low_delay && EsOutIsExtraBufferingAllowed(p_sys);
         bool buffering = EsOutIsBuffering(p_sys) || p_sys->p_next_frame_es != NULL;
-        /* Do not account the download stall as clock lateness. The input
-         * clock will shift this frozen system date when rebuffering ends. */
-        const vlc_tick_t system_now = p_sys->b_rebuffering
+        /* Do not account the download stall and user pause as clock lateness.
+         * The input clock will shift this frozen system date when rebuffering
+         * ends. */
+        const vlc_tick_t system_now = EsOutIsPaused(p_sys)
                                     ? p_sys->i_pause_date : vlc_tick_now();
         vlc_tick_t i_late = input_clock_Update(
                             p_pgrm->p_input_clock,
@@ -4331,6 +4361,16 @@ static int EsOutVaPrivControlLocked(es_out_sys_t *p_sys, input_source_t *source,
         EsOutDrain(p_sys);
         return VLC_SUCCESS;
     }
+    case ES_OUT_PRIV_FADE_OUT:
+    {
+        es_out_id_t *es;
+        if (p_sys->video_fade_out == 0)
+            return VLC_EGENERIC;
+        foreach_es_then_es_slaves(es)
+            if (es->fmt.i_cat == VIDEO_ES && es->p_dec != NULL)
+                vlc_input_decoder_FadeOut(es->p_dec, p_sys->video_fade_out);
+        return VLC_SUCCESS;
+    }
     case ES_OUT_PRIV_SET_VBI_PAGE:
     case ES_OUT_PRIV_SET_VBI_TRANSPARENCY:
     {
@@ -4451,6 +4491,8 @@ input_EsOutNew(input_thread_t *p_input, input_source_t *main_source, float rate,
                     "sub-track-id", "sub-track", "sub-language", "sub" );
 
     p_sys->cc_decoder = var_InheritInteger( p_input, "captions" );
+    p_sys->video_fade_out =
+        VLC_TICK_FROM_MS( var_InheritInteger( p_input, "video-fade-out" ) );
     p_sys->mouse_pause_policy = mouse_pause_policy_inherit(p_sys->p_input);
 
     p_sys->i_group_id = var_GetInteger( p_input, "program" );
@@ -4469,6 +4511,8 @@ input_EsOutNew(input_thread_t *p_input, input_source_t *main_source, float rate,
     p_sys->b_rebuffering = false;
 
     p_sys->b_buffering = true;
+    p_sys->i_video_fade_in =
+        VLC_TICK_FROM_MS( var_InheritInteger( p_input, "video-fade-in" ) );
     p_sys->i_buffering_extra_initial = p_sys->i_buffering_extra_stream
                                      = p_sys->i_buffering_extra_system
                                      = VLC_TICK_INVALID;

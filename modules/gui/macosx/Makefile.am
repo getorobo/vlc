@@ -182,6 +182,24 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCLibraryCollectionViewSupplementaryDetailView.m \
 	gui/macosx/library/VLCLibraryCollectionViewSupplementaryElementView.h \
 	gui/macosx/library/VLCLibraryCollectionViewSupplementaryElementView.m \
+	gui/macosx/library/VLCLibraryContainerAlbumsDataSource.h \
+	gui/macosx/library/VLCLibraryContainerAlbumsDataSource.m \
+	gui/macosx/library/VLCLibraryContainerCollectionViewDelegate.h \
+	gui/macosx/library/VLCLibraryContainerCollectionViewDelegate.m \
+	gui/macosx/library/VLCLibraryContainerViewController.h \
+	gui/macosx/library/VLCLibraryContainerViewController.m \
+	gui/macosx/library/VLCLibraryContainerDocumentView.h \
+	gui/macosx/library/VLCLibraryContainerDocumentView.m \
+	gui/macosx/library/VLCLibraryContainerArtworkView.h \
+	gui/macosx/library/VLCLibraryContainerArtworkView.m \
+	gui/macosx/library/VLCLibraryArtistTracksDataSource.h \
+	gui/macosx/library/VLCLibraryArtistTracksDataSource.m \
+	gui/macosx/library/VLCLibraryPage.h \
+	gui/macosx/library/VLCLibraryPage.m \
+	gui/macosx/library/VLCLibraryNavigationEntry.h \
+	gui/macosx/library/VLCLibraryNavigationStack.h \
+	gui/macosx/library/VLCLibraryNavigationEntry.m \
+	gui/macosx/library/VLCLibraryNavigationStack.m \
 	gui/macosx/library/VLCLibraryController.h \
 	gui/macosx/library/VLCLibraryController.m \
 	gui/macosx/library/VLCLibraryConnectableDataSource.h \
@@ -193,15 +211,17 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCLibraryNameCache.h \
 	gui/macosx/library/VLCLibraryNameCache.m \
 	gui/macosx/library/VLCLibraryGroupHeaderDelegate.h \
-	gui/macosx/library/VLCLibraryHeroView.h \
-	gui/macosx/library/VLCLibraryHeroView.m \
 	gui/macosx/library/VLCLibraryImageCache.h \
 	gui/macosx/library/VLCLibraryImageCache.m \
 	gui/macosx/library/VLCThumbnailRequest.h \
 	gui/macosx/library/VLCThumbnailRequest.m \
 	gui/macosx/library/VLCLibraryItemInternalMediaItemsDataSource.h \
 	gui/macosx/library/VLCLibraryItemInternalMediaItemsDataSource.m \
+	gui/macosx/library/VLCLibraryContainerMediaItemsDataSource.h \
+	gui/macosx/library/VLCLibraryContainerMediaItemsDataSource.m \
 	gui/macosx/library/VLCLibraryItemPresentingCapable.h \
+	gui/macosx/library/VLCLibraryMarkUnplayedButton.h \
+	gui/macosx/library/VLCLibraryMarkUnplayedButton.m \
 	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDataSource.h \
 	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDelegate.h \
 	gui/macosx/library/VLCLibraryMasterDetailViewTableViewDelegate.m \
@@ -222,6 +242,14 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCLibrarySortingMenuController.m \
 	gui/macosx/library/VLCLibraryTableView.h \
 	gui/macosx/library/VLCLibraryTableView.m \
+	gui/macosx/library/VLCLibraryTrackRowView.h \
+	gui/macosx/library/VLCLibraryTrackRowView.m \
+	gui/macosx/library/VLCLibraryAlbumDetailTracksTableViewDelegate.h \
+	gui/macosx/library/VLCLibraryAlbumDetailTracksTableViewDelegate.m \
+	gui/macosx/library/VLCLibraryArtistTracksTableDelegate.h \
+	gui/macosx/library/VLCLibraryArtistTracksTableDelegate.m \
+	gui/macosx/library/VLCLibraryDetailTracksTableView.h \
+	gui/macosx/library/VLCLibraryDetailTracksTableView.m \
 	gui/macosx/library/VLCLibraryTableViewDataSource.h \
 	gui/macosx/library/VLCLibrarySectionedTableViewDataSource.h \
 	gui/macosx/library/VLCLibraryTableViewDelegate.h \
@@ -256,12 +284,10 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCLibraryWindowTitlesSidebarViewController.m \
 	gui/macosx/library/VLCLibraryWindowToolbarDelegate.h \
 	gui/macosx/library/VLCLibraryWindowToolbarDelegate.m \
+	gui/macosx/library/VLCLyricEntry.h \
+	gui/macosx/library/VLCLyricEntry.m \
 	gui/macosx/library/VLCMediaLibraryFolderObserver.h \
 	gui/macosx/library/VLCMediaLibraryFolderObserver.m \
-	gui/macosx/library/groups-library/VLCLibraryGroupsDataSource.h \
-	gui/macosx/library/groups-library/VLCLibraryGroupsDataSource.m \
-	gui/macosx/library/groups-library/VLCLibraryGroupsViewController.h \
-	gui/macosx/library/groups-library/VLCLibraryGroupsViewController.m \
 	gui/macosx/library/home-library/VLCLibraryHomeViewActionButtonCell.h \
 	gui/macosx/library/home-library/VLCLibraryHomeViewActionButtonCell.m \
 	gui/macosx/library/home-library/VLCLibraryHomeViewActionsView.h \
@@ -334,6 +360,14 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/audio-library/VLCLibraryAudioViewController.m \
 	gui/macosx/library/audio-library/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.h \
 	gui/macosx/library/audio-library/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.m \
+	gui/macosx/library/audio-library/VLCLibraryMusicCarouselContainerView.h \
+	gui/macosx/library/audio-library/VLCLibraryMusicCarouselContainerView.m \
+	gui/macosx/library/audio-library/VLCLibraryMusicCarouselDataSource.h \
+	gui/macosx/library/audio-library/VLCLibraryMusicCarouselDataSource.m \
+	gui/macosx/library/audio-library/VLCLibraryMusicCompactCarouselCollectionViewItem.h \
+	gui/macosx/library/audio-library/VLCLibraryMusicCompactCarouselCollectionViewItem.m \
+	gui/macosx/library/audio-library/VLCLibraryMusicViewController.h \
+	gui/macosx/library/audio-library/VLCLibraryMusicViewController.m \
 	gui/macosx/library/audio-library/VLCLibrarySongTableCellView.h \
 	gui/macosx/library/audio-library/VLCLibrarySongTableCellView.m \
 	gui/macosx/library/audio-library/VLCLibrarySongsTableViewSongPlayingTableCellView.h \
@@ -344,6 +378,12 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/favorites-library/VLCLibraryFavoritesTableViewDelegate.m \
 	gui/macosx/library/favorites-library/VLCLibraryFavoritesViewController.h \
 	gui/macosx/library/favorites-library/VLCLibraryFavoritesViewController.m \
+	gui/macosx/library/history-library/VLCLibraryHistoryDataSource.h \
+	gui/macosx/library/history-library/VLCLibraryHistoryDataSource.m \
+	gui/macosx/library/history-library/VLCLibraryHistorySection.h \
+	gui/macosx/library/history-library/VLCLibraryHistorySection.m \
+	gui/macosx/library/history-library/VLCLibraryHistoryViewController.h \
+	gui/macosx/library/history-library/VLCLibraryHistoryViewController.m \
 	gui/macosx/library/media-source/VLCLibraryMediaSourceViewController.h \
 	gui/macosx/library/media-source/VLCLibraryMediaSourceViewController.m \
 	gui/macosx/library/media-source/VLCMediaSource.h \
@@ -377,6 +417,8 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/library/VLCLibrarySectionedTableViewDelegate.m \
 	gui/macosx/library/search-library/VLCLibrarySearchDataSource.h \
 	gui/macosx/library/search-library/VLCLibrarySearchDataSource.m \
+	gui/macosx/library/search-library/VLCLibrarySearchOverviewController.h \
+	gui/macosx/library/search-library/VLCLibrarySearchOverviewController.m \
 	gui/macosx/library/search-library/VLCLibrarySearchProvider.h \
 	gui/macosx/library/search-library/VLCLibrarySearchProvider.m \
 	gui/macosx/library/search-library/VLCLibrarySearchViewController.h \
@@ -470,10 +512,25 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/playqueue/VLCPlayQueueTableCellView.m \
 	gui/macosx/playqueue/VLCPlayQueueTableView.h \
 	gui/macosx/playqueue/VLCPlayQueueTableView.m \
+	gui/macosx/preferences/VLCAudioPreferencesController.h \
+	gui/macosx/preferences/VLCAudioPreferencesController.m \
+	gui/macosx/preferences/VLCPreferencesControlHelper.h \
+	gui/macosx/preferences/VLCPreferencesControlHelper.m \
+	gui/macosx/preferences/VLCInterfacePreferencesController.h \
+	gui/macosx/preferences/VLCInterfacePreferencesController.m \
+	gui/macosx/preferences/VLCInputPreferencesController.h \
+	gui/macosx/preferences/VLCInputPreferencesController.m \
 	gui/macosx/preferences/VLCHotkeyChangeWindow.h \
 	gui/macosx/preferences/VLCHotkeyChangeWindow.m \
+	gui/macosx/preferences/VLCHotkeyPreferencesController.h \
+	gui/macosx/preferences/VLCHotkeyPreferencesController.m \
 	gui/macosx/preferences/VLCMediaLibraryFolderManagementController.h \
 	gui/macosx/preferences/VLCMediaLibraryFolderManagementController.m \
+	gui/macosx/preferences/VLCVideoPreferencesController.h \
+	gui/macosx/preferences/VLCVideoPreferencesController.m \
+	gui/macosx/preferences/VLCSubtitlesPreferencesController.h \
+	gui/macosx/preferences/VLCSubtitlesPreferencesController.m \
+	gui/macosx/preferences/VLCSimplePreferencesPane.h \
 	gui/macosx/preferences/VLCSimplePrefsController.h \
 	gui/macosx/preferences/VLCSimplePrefsController.m \
 	gui/macosx/preferences/VLCSimplePrefsWindow.h \
@@ -513,6 +570,7 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/views/VLCNoResultsLabel.m \
 	gui/macosx/views/VLCPlaybackEndViewController.h \
 	gui/macosx/views/VLCPlaybackEndViewController.m \
+	gui/macosx/views/VLCPlaybackButtonCell.m \
 	gui/macosx/views/VLCPlaybackProgressSlider.h \
 	gui/macosx/views/VLCPlaybackProgressSlider.m \
 	gui/macosx/views/VLCPlaybackProgressSliderCell.h \
@@ -577,6 +635,8 @@ libmacosx_plugin_la_SOURCES = \
 	gui/macosx/windows/logging/VLCLogMessage.m \
 	gui/macosx/windows/logging/VLCLogWindowController.h \
 	gui/macosx/windows/logging/VLCLogWindowController.m \
+	gui/macosx/windows/controlsbar/VLCPlaybackSettingsPopoverController.h \
+	gui/macosx/windows/controlsbar/VLCPlaybackSettingsPopoverController.m \
 	gui/macosx/windows/controlsbar/VLCControlsBarCommon.h \
 	gui/macosx/windows/controlsbar/VLCControlsBarCommon.m \
 	gui/macosx/windows/controlsbar/VLCMainVideoViewControlsBar.h \
@@ -637,7 +697,6 @@ libmacosx_plugin_la_XIB_SOURCES = \
 	gui/macosx/UI/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.xib \
 	gui/macosx/UI/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.xib \
 	gui/macosx/UI/VLCLibraryCollectionViewMediaItemSupplementaryDetailView.xib \
-	gui/macosx/UI/VLCLibraryHeroView.xib \
 	gui/macosx/UI/VLCLibraryHomeViewActionsView.xib \
 	gui/macosx/UI/VLCLibrarySongTableCellView.xib \
 	gui/macosx/UI/VLCClassicMainVideoView.xib \

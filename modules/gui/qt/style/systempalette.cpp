@@ -127,8 +127,8 @@ static void setColorRBGAInt(
     auto palette = static_cast<SystemPalette*>(obj->setColorData);
     QColor color(r,g,b,a);
     palette->setColor(
-        static_cast<ColorContext::ColorSet>(set), static_cast<ColorContext::ColorSection>(section),
-        static_cast<ColorContext::ColorName>(name), static_cast<ColorContext::ColorState>(state),
+        static_cast<Theme::ColorSet>(set), static_cast<Theme::ColorSection>(section),
+        static_cast<Theme::ColorName>(name), static_cast<Theme::ColorState>(state),
         color);
 }
 
@@ -142,8 +142,8 @@ static void setColorRBGAFloat(
     QColor color;
     color.setRgbF(r,g,b,a);
     palette->setColor(
-        static_cast<ColorContext::ColorSet>(set), static_cast<ColorContext::ColorSection>(section),
-        static_cast<ColorContext::ColorName>(name), static_cast<ColorContext::ColorState>(state),
+        static_cast<Theme::ColorSet>(set), static_cast<Theme::ColorSection>(section),
+        static_cast<Theme::ColorName>(name), static_cast<Theme::ColorState>(state),
         color);
 }
 
@@ -313,7 +313,6 @@ void SystemPalette::componentComplete()
         {
             // Use default
         }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         else if (!strcmp(accentColor, "system"))
         {
             assert(qApp);
@@ -322,7 +321,6 @@ void SystemPalette::componentComplete()
             orange500 = palette.color(QPalette::Normal, QPalette::Accent);
             orange800 = orange500.lighter(150);
         }
-#endif
         else
         {
             orange500 = QColor(accentColor);
@@ -419,8 +417,8 @@ void SystemPalette::updatePalette()
     }
 }
 
-static quint64 makeKey(ColorContext::ColorSet colorSet, ColorContext::ColorSection section,
-                       ColorContext::ColorName name, ColorContext::ColorState state)
+static quint64 makeKey(Theme::ColorSet colorSet, Theme::ColorSection section,
+                       Theme::ColorName name, Theme::ColorState state)
 {
     static_assert(VQTC_STATE_COUNT < (1<<4), "");
     static_assert(VQTC_SECTION_COUNT < (1<<4), "");
@@ -432,8 +430,8 @@ static quint64 makeKey(ColorContext::ColorSet colorSet, ColorContext::ColorSecti
         + state;
 }
 
-void SystemPalette::setColor(ColorContext::ColorSet colorSet,  ColorContext::ColorSection section,
-                             ColorContext::ColorName name, ColorContext::ColorState state, QColor color)
+void SystemPalette::setColor(Theme::ColorSet colorSet,  Theme::ColorSection section,
+                             Theme::ColorName name, Theme::ColorState state, QColor color)
 {
 
     quint64 key = makeKey(colorSet, section, name, state);
@@ -441,10 +439,10 @@ void SystemPalette::setColor(ColorContext::ColorSet colorSet,  ColorContext::Col
 }
 
 
-QColor SystemPalette::getColor(ColorContext::ColorSet colorSet, ColorContext::ColorSection section,
-                               ColorContext::ColorName name, ColorContext::ColorState state) const
+QColor SystemPalette::getColor(Theme::ColorSet colorSet, Theme::ColorSection section,
+                               Theme::ColorName name, Theme::ColorState state) const
 {
-    typedef ColorContext C;
+    typedef Theme C;
 
     quint64 key = makeKey(colorSet, section, name, state);
     auto it = m_colorMap.find(key);
@@ -473,7 +471,7 @@ void SystemPalette::makeLightPalette()
 {
     m_isDark = false;
 
-    typedef ColorContext C;
+    typedef Theme C;
 
     m_colorMap.clear();
 
@@ -546,11 +544,14 @@ void SystemPalette::makeLightPalette()
     {
         C::ColorSet CS = C::ToolButton;
         setColor(CS, C::Bg, C::Primary, C::Normal, Qt::transparent);
+        setColor(CS, C::Bg, C::Primary, C::Hovered, setColorAlpha(Qt::black, 0.08));
+        setColor(CS, C::Bg, C::Primary, C::Pressed, setColorAlpha(Qt::black, 0.15));
         setColor(CS, C::Bg, C::Secondary, C::Normal, lightGrey400);
 
         setColor(CS, C::Fg, C::Primary, C::Normal, setColorAlpha(Qt::black, 0.6));
         setColor(CS, C::Fg, C::Primary, C::Focused, Qt::black);
         setColor(CS, C::Fg, C::Primary, C::Hovered, Qt::black);
+        setColor(CS, C::Fg, C::Primary, C::Pressed, Qt::black);
         setColor(CS, C::Fg, C::Primary, C::Disabled, setColorAlpha(Qt::black, 0.2));
         setColor(CS, C::Fg, C::Secondary, C::Normal, Qt::black);
 
@@ -689,7 +690,7 @@ void SystemPalette::makeDarkPalette()
 
     m_colorMap.clear();
 
-    typedef ColorContext C;
+    typedef Theme C;
 
     {
         C::ColorSet CS = C::View;
@@ -758,12 +759,15 @@ void SystemPalette::makeDarkPalette()
     //tool button
     {
         C::ColorSet CS = C::ToolButton;
-        setColor(CS, C::Bg, C::Primary, C::Normal, Qt::transparent);
+        setColor(CS, C::Bg, C::Primary, C::Normal, setColorAlpha(darkGrey800, 0.0));
+        setColor(CS, C::Bg, C::Primary, C::Hovered, darkGrey800);
+        setColor(CS, C::Bg, C::Primary, C::Pressed, darkGrey100);
         setColor(CS, C::Bg, C::Secondary, C::Normal, Qt::black);
 
         setColor(CS, C::Fg, C::Primary, C::Normal, setColorAlpha(Qt::white, 0.6));
         setColor(CS, C::Fg, C::Primary, C::Focused, Qt::white);
         setColor(CS, C::Fg, C::Primary, C::Hovered, Qt::white);
+        setColor(CS, C::Fg, C::Primary, C::Pressed, Qt::white);
         setColor(CS, C::Fg, C::Primary, C::Disabled, setColorAlpha(Qt::white, 0.2));
         setColor(CS, C::Fg, C::Secondary, C::Normal, Qt::white);
 

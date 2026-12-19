@@ -148,13 +148,11 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
             accent = QColor( sys->m_isDark ? "#FF8800" : "#FF610A" );
             accentPressed = QColor( sys->m_isDark ? "#e67a30" : "#e65609" );
         }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
         else if (!strcmp(accentColor, "system"))
         {
             accent = palette.color(QPalette::Normal, QPalette::Accent);
             accentPressed = accent.lighter(150);
         }
-#endif
         else
         {
             accent = QColor(accentColor);
@@ -276,6 +274,16 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
 
         setQtColor(obj, CS, VQTC_SECTION_FG, VQTC_NAME_SECONDARY, VQTC_STATE_NORMAL, secondaryTextButton);
 
+        QColor toolButtonHover(sys->m_isDark ? Qt::white : Qt::black);
+        toolButtonHover.setAlphaF(0.08);
+        QColor toolButtonNormal(toolButtonHover);
+        toolButtonNormal.setAlphaF(0.05);
+        QColor toolButtonPressed(Qt::black);
+        toolButtonPressed.setAlphaF(0.15);
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_NORMAL, toolButtonNormal);
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_HOVERED, toolButtonHover);
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_PRIMARY, VQTC_STATE_PRESSED, toolButtonPressed);
+
         setQtColorSetBorder(obj, CS, QPalette::Button, QPalette::ButtonText, 0.8);
 
         setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_NEGATIVE, VQTC_STATE_NORMAL, negative);
@@ -340,6 +348,13 @@ static int updatePalette(vlc_qt_theme_provider_t* obj)
 
         //always no border
         setQtColor(obj, CS, VQTC_SECTION_DECORATION, VQTC_NAME_BORDER, VQTC_STATE_NORMAL, Qt::transparent);
+
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_POSITIVE, VQTC_STATE_NORMAL, positive);
+        setQtColor(obj, CS, VQTC_SECTION_FG, VQTC_NAME_POSITIVE, VQTC_STATE_NORMAL, textOnPositive);
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_NEGATIVE, VQTC_STATE_NORMAL, negative);
+        setQtColor(obj, CS, VQTC_SECTION_FG, VQTC_NAME_NEGATIVE, VQTC_STATE_NORMAL, textOnNegative);
+        setQtColor(obj, CS, VQTC_SECTION_BG, VQTC_NAME_NEUTRAL, VQTC_STATE_NORMAL, neutral);
+        setQtColor(obj, CS, VQTC_SECTION_FG, VQTC_NAME_NEUTRAL, VQTC_STATE_NORMAL, textOnNeutral);
     }
 
     //Tooltip

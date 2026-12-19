@@ -31,7 +31,7 @@ struct mpga_frameheader_s
 {
     uint8_t i_layer;
     uint8_t i_channels;
-    uint16_t i_channels_conf;
+    vlc_channel_mask i_channels_conf;
     uint16_t i_chan_mode;
     uint16_t i_bit_rate;
     uint16_t i_sample_rate;
@@ -107,11 +107,11 @@ static int mpga_decode_frameheader(uint32_t i_header, struct mpga_frameheader_s 
         case 0: /* stereo */
         case 1: /* joint stereo */
             h->i_channels = 2;
-            h->i_channels_conf = AOUT_CHAN_LEFT | AOUT_CHAN_RIGHT;
+            h->i_channels_conf = AOUT_CHANS_STEREO;
             break;
         case 3: /* mono */
             h->i_channels = 1;
-            h->i_channels_conf = AOUT_CHAN_CENTER;
+            h->i_channels_conf = AOUT_CHANS_MONO;
             break;
     }
 

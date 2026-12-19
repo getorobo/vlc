@@ -21,7 +21,6 @@ import QtQuick.Templates as T
 import QtQml.Models
 import QtQml
 
-
 import VLC.Widgets as Widgets
 import VLC.MainInterface
 import VLC.Util
@@ -103,10 +102,7 @@ Widgets.PageExt {
             lanSection.setCurrentItemFocus(reason);
     }
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.View
-    }
+    Theme.colorSet: Theme.View
 
     //FIXME use the right xxxLabel class
     T.Label {
@@ -116,7 +112,7 @@ Widgets.PageExt {
                  .every(section => !section.model.loading && section.model.count === 0)
 
         font.pixelSize: VLCStyle.fontHeight_xxlarge
-        color: root.activeFocus ? theme.accent : theme.fg.primary
+        color: root.activeFocus ? root.Theme.accent : root.Theme.fg.primary
         text: qsTr("No network shares found")
     }
 
@@ -128,8 +124,7 @@ Widgets.PageExt {
         flickableDirection: Flickable.AutoFlickIfNeeded
         boundsBehavior: Flickable.StopAtBounds
 
-        pixelAligned: (MainCtx.qtVersion() >= MainCtx.qtVersionCheck(6, 2, 5)) // QTBUG-103996
-                      && (Screen.pixelDensity >= VLCStyle.highPixelDensityThreshold) // no need for sub-pixel alignment with high pixel density
+        pixelAligned: (Screen.pixelDensity >= VLCStyle.highPixelDensityThreshold) // no need for sub-pixel alignment with high pixel density
 
         contentWidth: column.width
         contentHeight: column.height

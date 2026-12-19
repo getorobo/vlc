@@ -206,6 +206,7 @@ mtp_dep = dependency('libmtp', version: '>=1.0.0', required: get_option('mtp'))
 avformat_dep = dependency('libavformat', version: '>= 58.76.100', required: get_option('avformat'))
 avcodec_dep  = dependency('libavcodec', version: '>= 58.134.100', required: get_option('avcodec'))
 avutil_dep   = dependency('libavutil', version: '>= 56.70.100', required: false)
+swresample_dep = dependency('libswresample', version: '>= 6.1.100', required: get_option('swresample'))
 
 # Freetype, used by text_renderer and ASS access
 freetype_dep = dependency('freetype2', 'freetype', required: get_option('freetype'))
@@ -443,6 +444,11 @@ endif
 vlc_plugins_targets = {}
 vlc_plugins_targets_array = []
 vlc_plugins_manifest = {}
+
+disabled_modules = get_option('disable_modules')
+enabled_modules = get_option('enable_modules')
+disable_all_modules = 'all' in disabled_modules
+
 foreach module : vlc_modules
     if not module.has_key('name')
         error('Got invalid vlc_modules entry without \'name\' key')
@@ -484,6 +490,14 @@ foreach module : vlc_modules
     }
 
     if not module.get('enabled', true)
+        continue
+    endif
+
+    if (disable_all_modules or module['name'] in disabled_modules) \
+       and module['name'] not in enabled_modules
+        vlc_plugins_manifest += {
+            module['name']: module + { 'enabled': false }
+        }
         continue
     endif
 
@@ -546,6 +560,13 @@ foreach module : vlc_modules
         module['name']: vlc_plugin
     }
     vlc_plugins_targets_array += vlc_plugin
+endforeach
+
+foreach name : disabled_modules + enabled_modules
+    if name != 'all' and name not in vlc_plugins_manifest
+        warning('Unknown module \'@0@\' in disable_modules/enable_modules'
+            .format(name))
+    endif
 endforeach
 
 # Rust/cargo common handling code

@@ -19,7 +19,6 @@
 import QtQuick
 import QtQuick.Templates as T
 
-
 import VLC.MainInterface
 import VLC.Widgets as Widgets
 import VLC.Style
@@ -34,13 +33,15 @@ T.ToolButton {
 
     required property string description
 
-    property color color: (control.checked) ? theme.accent : theme.fg.primary
+    property color color: (control.checked) ? Theme.accent : Theme.fg.primary
 
-    property color backgroundColor: theme.bg.primary
+    property color backgroundColor: Theme.bg.primary
 
     property real radius: VLCStyle.button_radius
 
     // Settings
+
+    flat: true
 
     padding: 0
 
@@ -82,25 +83,28 @@ T.ToolButton {
 
     // Children
 
-    readonly property ColorContext colorContext : ColorContext {
-        id: theme
-        colorSet: ColorContext.ToolButton
-
-        enabled: control.paintOnly || control.enabled
-        focused: control.visualFocus
-        hovered: control.hovered
-        pressed: control.down
-    }
+    Theme.colorSet: Theme.ToolButton
+    Theme.enabled: control.paintOnly || control.enabled
+    Theme.focused: control.visualFocus
+    Theme.hovered: control.hovered
+    Theme.pressed: control.down
 
     background: Widgets.AnimatedBackground {
         implicitWidth: control.font.pixelSize
         implicitHeight: control.font.pixelSize
 
-        enabled: theme.initialized
+        enabled: control.Theme.initialized
 
-        color: control.backgroundColor
+        color: (!control.flat || (control.enabled && (control.hovered || control.down)))
+               ? control.backgroundColor : Qt.alpha(control.backgroundColor, 0.0)
 
-        border.color: visualFocus ? theme.visualFocus : theme.border
+        border.color: {
+            if (control.visualFocus)
+                return control.Theme.visualFocus
+            if (!control.flat || (control.enabled && (control.hovered || control.down)))
+                return control.Theme.border
+            return Qt.alpha(control.Theme.border, 0.0)
+        }
 
         radius: control.radius
     }
@@ -111,7 +115,7 @@ T.ToolButton {
         color: control.color
 
         DelayedBehavior on color {
-            delayedEnabled: theme.initialized
+            delayedEnabled: control.Theme.initialized
 
             ColorAnimation {
                 duration: VLCStyle.duration_long

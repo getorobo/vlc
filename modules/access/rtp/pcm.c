@@ -42,7 +42,7 @@
 
 struct rtp_pcm {
     vlc_fourcc_t fourcc;
-    uint16_t channel_mask;
+    vlc_channel_mask channel_mask;
     uint8_t sample_bits;
     uint8_t channel_count;
     bool channel_reorder;
@@ -180,14 +180,13 @@ static const struct vlc_rtp_pt_operations rtp_g726_ops = {
 };
 
 
-static const uint32_t channel_masks[] = {
-    /* By default, there is only one channel. */
-    AOUT_CHAN_CENTER,
+static const vlc_channel_mask channel_masks[] = {
+    0,
     /*
      * RTP/AVP recommends AIFF-C channel order by default (RFC3551 §4.1).
      * For 1-4 channel(s), this works well.
      */
-    AOUT_CHAN_CENTER, AOUT_CHANS_2_0, AOUT_CHANS_3_0, AOUT_CHANS_3_1,
+    AOUT_CHANS_MONO, AOUT_CHANS_2_0, AOUT_CHANS_3_0, AOUT_CHANS_3_1,
     /* AIFF-C says for 5 channels, and RFC says 3.2. We assume normal 5.0. */
     AOUT_CHANS_5_0,
     /* Accordingly for 6 channels, we assume normal 5.1 instead of AIFF-C's. */
@@ -273,8 +272,8 @@ static int rtp_pcm_open(vlc_object_t *obj, struct vlc_rtp_pt *pt,
     sys->channel_reorder = false;
     sys->sample_bits = bits;
 
-    if (desc->channel_count < ARRAY_SIZE(channel_masks)) {
-        sys->channel_mask = channel_masks[desc->channel_count];
+    if (sys->channel_count < ARRAY_SIZE(channel_masks)) {
+        sys->channel_mask = channel_masks[sys->channel_count];
         assert(stdc_count_ones(sys->channel_mask) == sys->channel_count);
 
         /* Octet-unaligned formats cannot readily be reordered, especially in

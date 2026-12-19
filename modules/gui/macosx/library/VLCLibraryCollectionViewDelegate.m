@@ -24,7 +24,6 @@
 
 #import "VLCLibraryCollectionViewDataSource.h"
 #import "VLCLibraryCollectionViewFlowLayout.h"
-#import "VLCLibraryCollectionViewItem.h"
 #import "VLCLibraryDataTypes.h"
 
 @implementation VLCLibraryCollectionViewDelegate
@@ -51,15 +50,28 @@
         return;
     }
 
-    VLCLibraryCollectionViewFlowLayout *collectionViewFlowLayout = (VLCLibraryCollectionViewFlowLayout*)collectionView.collectionViewLayout;
-    if(collectionViewFlowLayout) {
-        [collectionViewFlowLayout expandDetailSectionAtIndex:indexPath];
+    if (![collectionView.collectionViewLayout isKindOfClass:VLCLibraryCollectionViewFlowLayout.class]) {
+        return;
     }
+
+    VLCLibraryCollectionViewFlowLayout * const layout =
+        (VLCLibraryCollectionViewFlowLayout *)collectionView.collectionViewLayout;
+    if ([self collectionView:collectionView showsInlineDetailsForItemAtIndexPath:indexPath]) {
+        [layout expandDetailSectionAtIndex:indexPath];
+    } else {
+        [layout resetLayout];
+    }
+}
+
+- (BOOL)collectionView:(NSCollectionView *)collectionView showsInlineDetailsForItemAtIndexPath:(NSIndexPath *)indexPath
+{
+    return YES;
 }
 
 - (void)collectionView:(NSCollectionView *)collectionView didDeselectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths
 {
-    if (collectionView.selectionIndexPaths.count > 0) {
+    if (collectionView.selectionIndexPaths.count > 0 ||
+        ![collectionView.collectionViewLayout isKindOfClass:VLCLibraryCollectionViewFlowLayout.class]) {
         return;
     }
 
@@ -103,9 +115,7 @@
     return NSZeroSize;
 }
 
-- (BOOL)collectionView:(NSCollectionView *)collectionView
-canDragItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths
-             withEvent:(NSEvent *)event
+- (BOOL)collectionView:(NSCollectionView *)collectionView canDragItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths withEvent:(NSEvent *)event
 {
     return YES;
 }
@@ -135,7 +145,9 @@ writeItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths
             VLCMediaLibraryFile *file = mediaItem.files.firstObject;
             if (file) {
                 NSURL *url = [NSURL URLWithString:file.MRL];
-                [filePathsArray addObject:url.path];
+                if (url.isFileURL && url.path.length > 0) {
+                    [filePathsArray addObject:url.path];
+                }
             }
         }];
     }
@@ -148,9 +160,9 @@ writeItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths
         NSLog(@"Failed to archive MediaLibrary Item drag payload: %@", archiveError);
         return NO;
     }
-    [pasteboard declareTypes:@[VLCMediaLibraryMediaItemPasteboardType, NSFilenamesPboardType] owner:self];
+    [pasteboard declareTypes:@[VLCMediaLibraryMediaItemUTI, NSFilenamesPboardType] owner:self];
     [pasteboard setPropertyList:filePathsArray forType:NSFilenamesPboardType];
-    [pasteboard setData:data forType:VLCMediaLibraryMediaItemPasteboardType];
+    [pasteboard setData:data forType:VLCMediaLibraryMediaItemUTI];
 
     return YES;
 }

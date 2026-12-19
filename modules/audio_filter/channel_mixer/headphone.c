@@ -208,6 +208,8 @@ static int Init( vlc_object_t *p_this, filter_sys_t * p_data
         }
     }
 
+    // other channels are ignored and not processed
+    i_nb_channels = __MAX(i_nb_channels, 9);
     /* Number of elementary operations */
     p_data->i_nb_atomic_operations = i_nb_channels * 2;
     if( i_physical_channels & AOUT_CHAN_CENTER )
@@ -440,8 +442,7 @@ static int OpenFilter( vlc_object_t *p_this )
     filter_sys_t *p_sys;
 
     /* Activate this filter only with stereo devices */
-    if( p_filter->fmt_out.audio.i_physical_channels
-            != (AOUT_CHAN_LEFT|AOUT_CHAN_RIGHT) )
+    if( p_filter->fmt_out.audio.i_physical_channels != AOUT_CHANS_STEREO )
     {
         msg_Dbg( p_filter, "filter discarded (incompatible format)" );
         return VLC_EGENERIC;

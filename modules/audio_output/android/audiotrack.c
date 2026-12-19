@@ -813,7 +813,7 @@ static int
 AudioTrack_Create( JNIEnv *env, aout_stream_t *stream,
                    unsigned int i_rate,
                    int i_format,
-                   uint16_t i_physical_channels )
+                   vlc_channel_mask i_physical_channels )
 {
     aout_sys_t *p_sys = stream->sys;
     int i_size, i_min_buffer_size, i_channel_config;
@@ -1721,11 +1721,8 @@ StartPCM( JNIEnv *env, aout_stream_t *stream, unsigned i_max_channels )
     if( i_ret != VLC_SUCCESS )
         return i_ret;
 
-    uint32_t p_chans_out[AOUT_CHAN_MAX];
-    AndroidDevice_GetChanOrder( p_sys->fmt.i_physical_channels, p_chans_out,
-                                AOUT_CHAN_MAX );
     p_sys->i_chans_to_reorder =
-        aout_CheckChannelReorder( NULL, p_chans_out,
+        aout_CheckChannelReorder( NULL, android_channel_order,
                                   p_sys->fmt.i_physical_channels,
                                   p_sys->p_chan_table );
     aout_FormatPrepare( &p_sys->fmt );

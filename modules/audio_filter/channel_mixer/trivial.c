@@ -151,7 +151,7 @@ static block_t *Extract( filter_t *p_filter, block_t *p_in_buf )
     static const int pi_selections[] = {
         0, 1, 2, 3, 4, 5, 6, 7, 8,
     };
-    static_assert(sizeof(pi_selections)/sizeof(int) == AOUT_CHAN_MAX,
+    static_assert(ARRAY_SIZE(pi_selections) == AOUT_CHAN_MAX,
                   "channel max size mismatch!");
 
     aout_ChannelExtract( p_out_buf->p_buffer, i_out_channels,
@@ -226,8 +226,8 @@ static int Create( vlc_object_t *p_this )
     }
 
     /* Setup channel order */
-    uint16_t i_in_physical_channels = infmt->i_physical_channels;
-    uint16_t i_out_physical_channels = outfmt->i_physical_channels;
+    vlc_channel_mask i_in_physical_channels = infmt->i_physical_channels;
+    vlc_channel_mask i_out_physical_channels = outfmt->i_physical_channels;
 
     /* Fill src_chans: contains a sorted index of all presents in channels */
     int i_src_idx = 0;
@@ -240,7 +240,7 @@ static int Create( vlc_object_t *p_this )
     int channel_map[AOUT_CHAN_MAX];
     for( unsigned i = 0; i < AOUT_CHAN_MAX; ++i )
     {
-        const uint32_t i_chan = pi_vlc_chan_order_wg4[i];
+        const vlc_channel_mask i_chan = pi_vlc_chan_order_wg4[i];
         if( !( i_chan & i_out_physical_channels ) )
             continue; /* Output channel not present */
 

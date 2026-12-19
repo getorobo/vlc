@@ -25,6 +25,7 @@
 #import "extensions/NSAppearance+VLCAdditions.h"
 #import "extensions/NSColor+VLCAdditions.h"
 #import "extensions/NSFont+VLCAdditions.h"
+#import "extensions/NSImage+VLCAdditions.h"
 #import "extensions/NSString+Helpers.h"
 #import "extensions/NSView+VLCAdditions.h"
 
@@ -82,9 +83,14 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
 
 - (instancetype)initWithFrame:(NSRect)frameRect
 {
+    return [self initWithFrame:frameRect showsBackground:YES];
+}
+
+- (instancetype)initWithFrame:(NSRect)frameRect showsBackground:(BOOL)showsBackground
+{
     self = [super initWithFrame:frameRect];
     if (self) {
-        [self commonInit];
+        [self commonInitShowingBackground:showsBackground];
     }
     return self;
 }
@@ -93,7 +99,7 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
 {
     self = [super initWithCoder:coder];
     if (self) {
-        [self commonInit];
+        [self commonInitShowingBackground:YES];
     }
     return self;
 }
@@ -103,35 +109,36 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
     self = [super initWithFrame:frameRect];
     if (self) {
         _internalPaddingAddedForContentView = internalPaddingAddedForContentView;
-        [self commonInit];
+        [self commonInitShowingBackground:YES];
     }
     return self;
 }
 
-- (void)commonInit
+- (void)commonInitShowingBackground:(BOOL)showsBackground
 {
     NSView *contentHostView = self;
     self.backgroundTopInset = VLCUIUnits.largeSpacing + VLCUIUnits.mediumSpacing;
     self.backgroundBottomInset = 0.f;
 
-    if (@available(macOS 10.14, *)) {
-        VLCVisualEffectView * const visualEffectView = [[VLCVisualEffectView alloc] initWithFrame:self.bounds];
-        visualEffectView.translatesAutoresizingMaskIntoConstraints = NO;
-        self.backgroundView = visualEffectView;
-        contentHostView = visualEffectView.contentView;
-        if (visualEffectView.usesGlassEffect) {
-            self.backgroundBottomInset = VLCUIUnits.largeSpacing + VLCUIUnits.mediumSpacing + VLCUIUnits.smallSpacing;
+    if (showsBackground) {
+        if (@available(macOS 10.14, *)) {
+            VLCVisualEffectView * const visualEffectView = [[VLCVisualEffectView alloc] initWithFrame:self.bounds];
+            visualEffectView.translatesAutoresizingMaskIntoConstraints = NO;
+            self.backgroundView = visualEffectView;
+            contentHostView = visualEffectView.contentView;
+            if (visualEffectView.usesGlassEffect) {
+                self.backgroundBottomInset = VLCUIUnits.largeSpacing + VLCUIUnits.mediumSpacing + VLCUIUnits.smallSpacing;
+            }
+        } else {
+            NSView * const fallbackBackgroundView = [[NSView alloc] initWithFrame:self.bounds];
+            fallbackBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
+            fallbackBackgroundView.wantsLayer = YES;
+            fallbackBackgroundView.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
+            self.backgroundView = fallbackBackgroundView;
+            contentHostView = fallbackBackgroundView;
         }
-    } else {
-        NSView * const fallbackBackgroundView = [[NSView alloc] initWithFrame:self.bounds];
-        fallbackBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
-        fallbackBackgroundView.wantsLayer = YES;
-        fallbackBackgroundView.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
-        self.backgroundView = fallbackBackgroundView;
-        contentHostView = fallbackBackgroundView;
+        [self addSubview:self.backgroundView];
     }
-
-    [self addSubview:self.backgroundView];
 
     self.titleField = [self buildLabelWithFont:NSFont.VLClibrarySectionHeaderFont
                                       textColor:NSColor.labelColor
@@ -139,8 +146,19 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
     self.detailField = [self buildLabelWithFont:NSFont.VLCLibrarySubsectionSubheaderFont
                                        textColor:NSColor.secondaryLabelColor
                                        alignment:NSTextAlignmentLeft];
-    self.playButton = [self buildActionButtonWithTitle:_NS("Play") action:@selector(play:)];
-    self.queueButton = [self buildActionButtonWithTitle:_NS("Queue") action:@selector(enqueue:)];
+    NSImage *playImage = NSImage.VLCPlayTemplateImage;
+    NSImage *queueImage = [NSImage imageNamed:NSImageNameListViewTemplate];
+    if (@available(macOS 11.0, *)) {
+        playImage = [NSImage imageWithSystemSymbolName:@"play.fill" accessibilityDescription:nil] ?: playImage;
+        queueImage = [NSImage imageWithSystemSymbolName:@"text.line.last.and.arrowtriangle.forward"
+                               accessibilityDescription:nil] ?: queueImage;
+    }
+    self.playButton = [self buildActionButtonWithImage:playImage
+                                                 label:_NS("Play")
+                                                action:@selector(play:)];
+    self.queueButton = [self buildActionButtonWithImage:queueImage
+                                                  label:_NS("Append to Play Queue")
+                                                 action:@selector(enqueue:)];
 
     NSStackView * const labelsStack = [NSStackView stackViewWithViews:@[self.titleField, self.detailField]];
     labelsStack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -178,6 +196,9 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
     self.layer.backgroundColor = NSColor.clearColor.CGColor;
     self.layer.masksToBounds = NO;
 
+    if (!showsBackground) {
+        return;
+    }
     if (@available(macOS 26.0, *)) {
     } else {
         self.backgroundView.layer.borderColor = NSColor.VLCSubtleBorderColor.CGColor;
@@ -196,6 +217,9 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
 
 - (void)updateBackgroundConstraints
 {
+    if (self.backgroundView == nil) {
+        return;
+    }
     if (!self.internalPaddingAddedForContentView) {
         [self.backgroundView applyConstraintsToFillSuperview];
         return;
@@ -243,14 +267,32 @@ NSString * const VLCLibraryHeaderViewIdentifier = @"VLCLibraryHeaderView";
     return label;
 }
 
-- (NSButton *)buildActionButtonWithTitle:(NSString *)title action:(SEL)selector
+- (NSButton *)buildActionButtonWithImage:(NSImage *)image
+                                   label:(NSString *)label
+                                  action:(SEL)selector
 {
-    NSButton *button = [NSButton buttonWithTitle:title target:self action:selector];
+    NSButton *button = [NSButton buttonWithImage:image target:self action:selector];
+    button.title = @"";
     button.bezelStyle = NSBezelStyleRounded;
+    button.imagePosition = NSImageOnly;
+    button.imageScaling = NSImageScaleProportionallyDown;
+    button.toolTip = label;
+    button.accessibilityLabel = label;
     button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button.widthAnchor constraintEqualToConstant:VLCUIUnits.smallPlaybackControlButtonSize].active = YES;
     if (@available(macOS 10.14, *))
         button.contentTintColor = NSColor.VLCAccentColor;
     return button;
+}
+
+- (BOOL)hidesTitle
+{
+    return self.titleField.hidden;
+}
+
+- (void)setHidesTitle:(BOOL)hidesTitle
+{
+    self.titleField.hidden = hidesTitle;
 }
 
 - (void)setRepresentedItem:(VLCLibraryRepresentedItem *)representedItem

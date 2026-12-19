@@ -92,7 +92,7 @@ typedef struct
 static_assert (MPEG4_ASC_MAX_INDEXEDPOS == LFE_CHANNEL, "Mismatch");
 
 #define FAAD_CHANNEL_ID_COUNT (LFE_CHANNEL + 1)
-static const uint32_t pi_tovlcmapping[FAAD_CHANNEL_ID_COUNT] =
+static const vlc_channel_mask pi_tovlcmapping[FAAD_CHANNEL_ID_COUNT] =
 {
     [UNKNOWN_CHANNEL]      = 0,
     [FRONT_CHANNEL_CENTER] = AOUT_CHAN_CENTER,
@@ -574,9 +574,8 @@ static int DecodeBlock( decoder_t *p_dec, block_t *p_block )
             pi_faad_channels_positions[1] = AOUT_CHAN_LEFT;
             pi_faad_channels_positions[2] = AOUT_CHAN_RIGHT;
             pi_faad_channels_positions[3] = AOUT_CHAN_CENTER;
-            p_dec->fmt_out.audio.i_physical_channels =
-                AOUT_CHAN_CENTER | AOUT_CHAN_LEFT
-                | AOUT_CHAN_RIGHT | AOUT_CHAN_REARCENTER;
+            p_dec->fmt_out.audio.i_physical_channels
+                = MPEG4_asc_channelsbyindex[frame.channels];
         }
 
         b_reorder = aout_CheckChannelReorder( pi_faad_channels_positions, NULL,

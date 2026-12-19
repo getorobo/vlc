@@ -44,13 +44,6 @@ T.ToolTip {
 
     property real radius: VLCStyle.dp(4, VLCStyle.scale)
 
-    Component.onCompleted: {
-        if (control.popupType !== undefined) {
-            console.assert(typeof control.popupType === "number")
-            control.popupType = 1 // Popup.Window
-        }
-    }
-
     // NOTE: The tool tip often moves around, particularly noticable
     //       with the attached (global) tool tip, and pointing tool
     //       tip. Ideally, we could override property `visible` and
@@ -68,10 +61,9 @@ T.ToolTip {
     //       tool tip is shown (single event loop cycle).
     delay: 1
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Tooltip
-    }
+    // popups inherit from their window, follow the item the tooltip is shown for
+    Theme.palette: control.parent?.Theme.palette
+    Theme.colorSet: Theme.Tooltip
 
     contentItem: Text {
         id: contentText
@@ -79,7 +71,7 @@ T.ToolTip {
         text: control.text
         font: control.font
         wrapMode: textMetrics.width > maxContentWidth ? Text.WordWrap : Text.NoWrap
-        color: theme.fg.primary
+        color: control.Theme.fg.primary
 
         property QtWindow _lastWindowForNoRedirectionSurface
 
@@ -104,7 +96,7 @@ T.ToolTip {
             })
         }
 
-        readonly property real maxContentWidth: (control.popupType === 1 /* Popup.Window */)
+        readonly property real maxContentWidth: (control.popupType === T.Popup.Window)
             ? Screen.desktopAvailableWidth
             : Window.width
 
@@ -125,9 +117,9 @@ T.ToolTip {
     }
 
     background: Rectangle {
-        border.color: theme.border
+        border.color: control.Theme.border
         border.pixelAligned: (radius < Number.EPSILON)
-        color: theme.bg.primary
+        color: control.Theme.bg.primary
         radius: control.radius
     }
 }

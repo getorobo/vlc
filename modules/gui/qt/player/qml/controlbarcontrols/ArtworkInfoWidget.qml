@@ -21,7 +21,6 @@ import QtQuick.Templates as T
 import QtQuick.Window
 import QtQuick.Layouts
 
-
 import VLC.MainInterface
 import VLC.Widgets as Widgets
 import VLC.Style
@@ -46,14 +45,10 @@ T.AbstractButton {
 
     property bool _keyPressed: false
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
+    Theme.colorSet: Theme.ToolButton
 
-        colorSet: ColorContext.ToolButton
-
-        focused: root.visualFocus
-        hovered: root.hovered
-    }
+    Theme.focused: root.visualFocus
+    Theme.hovered: root.hovered
 
     // Settings
 
@@ -92,6 +87,9 @@ T.AbstractButton {
     // Events
 
     onClicked: {
+        if (dragHandler.active)
+            return
+
         MainCtx.playerView = !MainCtx.playerView
     }
 
@@ -120,36 +118,23 @@ T.AbstractButton {
         indexes: [0]
     }
 
-    // TODO: Qt bug 6.2: QTBUG-103604
-    Item {
-        anchors.fill: parent
+    DragHandler {
+        id: dragHandler
 
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds // TODO: Qt 6.2 bug: Use TapHandler.DragThreshold
+        target: null
 
-            grabPermissions: TapHandler.CanTakeOverFromHandlersOfDifferentType | TapHandler.ApprovesTakeOverByAnything
-
-            onTapped: root.clicked()
-        }
-
-        DragHandler {
-            target: null
-
-            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
-
-            onActiveChanged: {
-                if (active) {
-                    dragItem.Drag.active = true
-                } else {
-                    dragItem.Drag.drop()
-                }
+        onActiveChanged: {
+            if (active) {
+                dragItem.Drag.active = true
+            } else {
+                dragItem.Drag.drop()
             }
         }
     }
 
     background: Widgets.AnimatedBackground {
-        enabled: theme.initialized
-        border.color: visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        enabled: root.Theme.initialized
+        border.color: visualFocus ? root.Theme.visualFocus : Qt.alpha(root.Theme.visualFocus, 0.0)
     }
 
     contentItem: RowLayout {
@@ -203,7 +188,7 @@ T.AbstractButton {
                 height: parent.paintedHeight
                 z: -1
 
-                color: theme.bg.primary
+                color: root.Theme.bg.primary
 
                 visible: (coverImage.status === Image.Ready)
             }
@@ -219,7 +204,7 @@ T.AbstractButton {
 
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumWidth: 0.1 // FIXME: Qt layout bug
+            Layout.minimumWidth: 0.0
 
             spacing: 0
 
@@ -239,7 +224,7 @@ T.AbstractButton {
                     else
                         return Player.name
                 }
-                color: theme.fg.primary
+                color: root.Theme.fg.primary
             }
 
             Widgets.MenuCaption {
@@ -260,7 +245,7 @@ T.AbstractButton {
                         Player.artist
                 }
 
-                color: theme.fg.secondary
+                color: root.Theme.fg.secondary
             }
 
             Widgets.MenuCaption {
@@ -281,7 +266,7 @@ T.AbstractButton {
                                 length.formatHMS()
                     }
                 }
-                color: theme.fg.secondary
+                color: root.Theme.fg.secondary
 
                 // TODO: Do not use `Binding` when minimum Qt is 6.12:
                 Binding {

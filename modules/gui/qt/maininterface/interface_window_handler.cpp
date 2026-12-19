@@ -154,7 +154,7 @@ InterfaceWindowHandler::InterfaceWindowHandler(qt_intf_t *_p_intf, MainCtx* main
     connect(this, &InterfaceWindowHandler::kc_pressed,
             m_mainCtx, &MainCtx::kc_pressed);
 
-    const auto dem = DialogErrorModel::getInstance<false>(); // expected to be already created
+    const auto dem = DialogErrorModel::getInstance(); // expected to be already created
     assert(dem);
     connect(dem, &DialogErrorModel::rowsInserted, this, [w = QPointer(m_window)]() {
         if (Q_LIKELY(w))
@@ -316,12 +316,10 @@ bool InterfaceWindowHandler::eventFilter(QObject*, QEvent* event)
         event->ignore();
         return true;
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
     case QEvent::DevicePixelRatioChange:
     {
         m_mainCtx->intfDevicePixelRatioChanged();
     }
-#endif
 
     default:
         break;

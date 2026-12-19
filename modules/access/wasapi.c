@@ -42,6 +42,8 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 
+#include "../demux/windows_audio_commons.h"
+
 #ifdef _MSC_VER
 // these GUIDs are not available from the headers or from libraries, only via C++
 DEFINE_GUID(CLSID_MMDeviceEnumerator, 0xbcde0395, 0xe52f, 0x467c, 0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e);
@@ -151,7 +153,9 @@ static IAudioClient *GetClient(demux_t *demux, bool *restrict loopbackp)
 }
 
 static int vlc_FromWave(const WAVEFORMATEX *restrict wf,
-                        audio_sample_format_t *restrict fmt)
+                        audio_sample_format_t *restrict fmt,
+                        uint8_t *restrict chans_table,
+                        unsigned *chans_to_reorder)
 {
     fmt->i_rate = wf->nSamplesPerSec;
 
@@ -161,17 +165,11 @@ static int vlc_FromWave(const WAVEFORMATEX *restrict wf,
 
     const WAVEFORMATEXTENSIBLE *wfe = container_of(wf, WAVEFORMATEXTENSIBLE, Format);
 
-    fmt->i_physical_channels = 0;
-    if (wfe->dwChannelMask & SPEAKER_FRONT_LEFT)
-        fmt->i_physical_channels |= AOUT_CHAN_LEFT;
-    if (wfe->dwChannelMask & SPEAKER_FRONT_RIGHT)
-        fmt->i_physical_channels |= AOUT_CHAN_RIGHT;
-    if (wfe->dwChannelMask & SPEAKER_FRONT_CENTER)
-        fmt->i_physical_channels |= AOUT_CHAN_CENTER;
-    if (wfe->dwChannelMask & SPEAKER_LOW_FREQUENCY)
-        fmt->i_physical_channels |= AOUT_CHAN_LFE;
-
     assert(stdc_count_ones(wfe->dwChannelMask) == wf->nChannels);
+    fmt->i_physical_channels = windowsSpeakersToVLC(wfe->dwChannelMask);
+
+    *chans_to_reorder = aout_CheckChannelReorder(vlc_wave_channel_order, NULL,
+                    fmt->i_physical_channels, chans_table);
 
     if (IsEqualIID(&wfe->SubFormat, &KSDATAFORMAT_SUBTYPE_PCM))
     {
@@ -247,7 +245,9 @@ static int vlc_FromWave(const WAVEFORMATEX *restrict wf,
 }
 
 static es_out_id_t *CreateES(demux_t *demux, IAudioClient *client, bool loop,
-                             vlc_tick_t caching, size_t *restrict frame_size)
+                             vlc_tick_t caching, size_t *restrict frame_size,
+                             uint8_t *restrict chans_table, unsigned *chans_to_reorder,
+                             vlc_fourcc_t *format)
 {
     es_format_t fmt;
     WAVEFORMATEX *pwf;
@@ -261,13 +261,14 @@ static es_out_id_t *CreateES(demux_t *demux, IAudioClient *client, bool loop,
     }
 
     es_format_Init(&fmt, AUDIO_ES, 0);
-    if (vlc_FromWave(pwf, &fmt.audio))
+    if (vlc_FromWave(pwf, &fmt.audio, chans_table, chans_to_reorder))
     {
         msg_Err(demux, "unsupported mix format");
         CoTaskMemFree(pwf);
         return NULL;
     }
 
+    *format = fmt.audio.i_format;
     fmt.i_codec = fmt.audio.i_format;
     fmt.i_bitrate = fmt.audio.i_bitspersample * fmt.audio.i_channels
                                               * fmt.audio.i_rate;
@@ -308,6 +309,10 @@ typedef struct
         HANDLE thread;
         HANDLE ready;
     };
+
+    vlc_fourcc_t format;
+    unsigned chans_to_reorder;
+    uint8_t chans_table[AOUT_CHAN_MAX];
 } demux_sys_t;
 
 static unsigned __stdcall Thread(void *data)
@@ -361,6 +366,10 @@ static unsigned __stdcall Thread(void *data)
 
         if (likely(block != NULL)) {
             memcpy(block->p_buffer, buf, bytes);
+            if (sys->chans_to_reorder != 0)
+                aout_ChannelReorder(block->p_buffer, block->i_buffer,
+                                    sys->chans_to_reorder, sys->chans_table,
+                                    sys->format);
             block->i_nb_samples = frames;
             block->i_pts = block->i_dts = pts;
             es_out_Send(demux->out, sys->es, block);
@@ -448,7 +457,8 @@ static int Open(vlc_object_t *obj)
     }
 
     sys->es = CreateES(demux, sys->client, loopback, sys->caching,
-                       &sys->frame_size);
+                       &sys->frame_size,
+                       sys->chans_table, &sys->chans_to_reorder, &sys->format);
     if (sys->es == NULL)
         goto error;
 

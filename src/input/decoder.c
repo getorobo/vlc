@@ -121,6 +121,8 @@ struct decoder_video
     enum vlc_vout_order vout_order;
     bool started;
     bool drained;
+    vlc_tick_t fade_in; /* until the first picture is queued */
+    vlc_tick_t fade_out; /* requested at EOF */
 
     /* pool to use when the decoder doesn't use its own */
     struct picture_pool_t *out_pool;
@@ -239,6 +241,7 @@ struct vlc_input_decoder_t
     bool b_first;
     bool b_has_data;
     bool out_started;
+    vlc_tick_t out_first_ts;
 
     /* Flushing */
     bool flushing;
@@ -667,8 +670,7 @@ static int ModuleThread_UpdateAudioFormat( decoder_t *p_dec )
         aout_FormatPrepare( &format );
 
         const int i_force_dolby = var_InheritInteger( p_dec, "force-dolby-surround" );
-        if( i_force_dolby &&
-            format.i_physical_channels == (AOUT_CHAN_LEFT|AOUT_CHAN_RIGHT) )
+        if( i_force_dolby && format.i_physical_channels == AOUT_CHANS_STEREO )
         {
             if( i_force_dolby == 1 )
                 format.i_chan_mode |= AOUT_CHANMODE_DOLBYSTEREO;
@@ -798,8 +800,11 @@ static int ModuleThread_UpdateVideoFormat( decoder_t *p_dec, vlc_video_context *
         .vout = p_owner->video.vout, .clock = p_owner->p_clock,
         .str_id = p_owner->psz_id,
         .fmt = &p_dec->fmt_out.video,
+        .fade_in = p_owner->video.fade_in,
         .mouse_event = MouseEvent, .mouse_opaque = p_dec,
     };
+    /* A context change alone can stop the vout and fail to restart it. */
+    p_owner->video.started = false;
     vlc_fifo_Unlock(p_owner->p_fifo);
 
     enum input_resource_vout_state vout_state;
@@ -1196,7 +1201,10 @@ static int DecoderWaitUnblock(vlc_input_decoder_t *p_owner, vlc_tick_t date)
             vlc_tracer_TraceEvent(tracer, "DEC", p_owner->psz_id, "stop wait");
 
         vlc_clock_Lock(p_owner->p_clock);
-        vlc_clock_Start(p_owner->p_clock, vlc_tick_now(), date);
+        vlc_tick_t first_ts = p_owner->out_first_ts != VLC_TICK_INVALID
+                            ? p_owner->out_first_ts : date;
+        p_owner->out_first_ts = VLC_TICK_INVALID;
+        vlc_clock_Start(p_owner->p_clock, vlc_tick_now(), first_ts);
         vlc_clock_Unlock(p_owner->p_clock);
     }
 
@@ -1523,6 +1531,7 @@ static int ModuleThread_PlayVideo( vlc_input_decoder_t *p_owner, picture_t *p_pi
     {
         msg_Dbg( p_dec, "Received first picture" );
         p_owner->b_first = false;
+        p_owner->out_first_ts = p_picture->date;
         p_picture->b_force = true;
     }
     else
@@ -1541,6 +1550,8 @@ static int ModuleThread_PlayVideo( vlc_input_decoder_t *p_owner, picture_t *p_pi
         picture_Release( p_picture );
         return VLC_EGENERIC;
     }
+
+    p_owner->video.fade_in = 0;
 
     if (unlikely(p_owner->output_paused && p_owner->frames_countdown > 0))
     {
@@ -2009,6 +2020,7 @@ static void *DecoderThread( void *p_data )
              * harmless). */
             p_owner->flushing = false;
             p_owner->out_started = false;
+            p_owner->out_first_ts = VLC_TICK_INVALID;
             p_owner->i_preroll_end = PREROLL_NONE;
             continue;
         }
@@ -2062,7 +2074,7 @@ static void *DecoderThread( void *p_data )
                 p_owner->b_idle = true;
                 vlc_cond_signal( &p_owner->wait_acknowledge );
 
-                if (p_owner->frames_countdown > 0)
+                if (p_owner->cat == VIDEO_ES && p_owner->frames_countdown > 0)
                 {
                     /* next-frames are requested but the FIFO is empty, ask for
                      * more buffering */
@@ -2200,6 +2212,7 @@ CreateDecoder( vlc_object_t *p_parent, const struct vlc_input_decoder_cfg *cfg )
     p_owner->b_first = true;
     p_owner->b_has_data = false;
     p_owner->out_started = false;
+    p_owner->out_first_ts = VLC_TICK_INVALID;
 
     p_owner->error = false;
 
@@ -2250,6 +2263,8 @@ CreateDecoder( vlc_object_t *p_parent, const struct vlc_input_decoder_cfg *cfg )
             p_owner->video.vout = NULL;
             p_owner->video.started = false;
             p_owner->video.drained = false;
+            p_owner->video.fade_in = cfg->video_fade_in;
+            p_owner->video.fade_out = 0;
             vlc_mutex_init( &p_owner->video.mouse_lock );
             p_owner->video.mouse_event = NULL;
             p_owner->video.mouse_opaque = NULL;
@@ -2683,7 +2698,8 @@ void vlc_input_decoder_DecodeWithStatus(vlc_input_decoder_t *p_owner, vlc_frame_
             vlc_fifo_WaitCond( p_owner->p_fifo, &p_owner->wait_fifo );
     }
 
-    if (vlc_fifo_IsEmpty(p_owner->p_fifo) && p_owner->frames_countdown > 0)
+    if (p_owner->cat == VIDEO_ES && vlc_fifo_IsEmpty(p_owner->p_fifo)
+     && p_owner->frames_countdown > 0)
         decoder_Notify(p_owner, frame_next_need_data, false);
 
     vlc_fifo_QueueUnlocked( p_owner->p_fifo, frame );
@@ -2721,7 +2737,9 @@ static bool vlc_input_decoder_IsDrainedLocked(vlc_input_decoder_t *owner)
     else if (owner->p_sout_input != NULL)
         return true;
     else if (owner->cat == VIDEO_ES && owner->video.vout != NULL)
-        return vout_IsEmpty(owner->video.vout);
+        return vout_IsEmpty(owner->video.vout)
+            && (!owner->video.fade_out || !owner->video.started ||
+                !vout_IsFadingOut(owner->video.vout));
     else if(owner->cat == AUDIO_ES && owner->audio.stream != NULL)
         return vlc_aout_stream_IsDrained( owner->audio.stream);
     else
@@ -2752,6 +2770,21 @@ bool vlc_input_decoder_IsEmpty( vlc_input_decoder_t * p_owner )
     vlc_fifo_Unlock( p_owner->p_fifo );
 
     return b_empty;
+}
+
+void vlc_input_decoder_FadeOut(vlc_input_decoder_t *owner, vlc_tick_t duration)
+{
+    assert(owner->cat == VIDEO_ES);
+    vlc_fifo_Lock(owner->p_fifo);
+    /* prev-frame: the flush of the next seek would not flush the vout, and so
+     * would not cancel the fade. */
+    if (!owner->video.fade_out && owner->video.drained && owner->video.started
+     && owner->frames_countdown != -1)
+    {
+        owner->video.fade_out = duration;
+        vout_FadeOut(owner->video.vout, duration);
+    }
+    vlc_fifo_Unlock(owner->p_fifo);
 }
 
 void vlc_input_decoder_Drain( vlc_input_decoder_t *p_owner )
@@ -2805,6 +2838,7 @@ void vlc_input_decoder_Flush( vlc_input_decoder_t *p_owner )
     else if( cat == VIDEO_ES )
     {
         p_owner->video.drained = false;
+        p_owner->video.fade_out = 0;
         if( p_owner->video.vout && p_owner->video.started
          && p_owner->frames_countdown != -1 )
         {
@@ -2925,6 +2959,7 @@ void vlc_input_decoder_StartWait( vlc_input_decoder_t *p_owner )
     vlc_fifo_Lock(p_owner->p_fifo);
     p_owner->b_has_data = false;
     p_owner->b_first = true;
+    p_owner->out_first_ts = VLC_TICK_INVALID;
     p_owner->b_waiting = true;
     vlc_cond_signal(&p_owner->wait_request);
     vlc_fifo_Unlock(p_owner->p_fifo);

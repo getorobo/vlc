@@ -598,7 +598,11 @@ if host_system == 'darwin'
             'videotoolbox/vp9_repack.c',
             'videotoolbox/vp9_repack.h',
             '../packetizer/vp9_frame.c',
-            '../packetizer/vp9_frame.h'
+            '../packetizer/vp9_frame.h',
+            '../packetizer/prores_frame.c',
+            '../packetizer/prores_frame.h',
+            '../packetizer/av1_obu.c',
+            '../packetizer/av1_obu.h'
         ),
         'dependencies' : [
             frameworks['VideoToolbox'],
@@ -662,6 +666,10 @@ if get_option('merge-ffmpeg')
     avcodec_cargs += '-DMERGE_FFMPEG'
     if get_option('stream_outputs')
         avcodec_extra_sources += '../demux/avformat/mux.c'
+    endif
+    if get_option('swresample').allowed() and swresample_dep.found()
+        avcodec_cargs += '-DHAS_SWRESAMPLE'
+        avcodec_extra_sources += '../audio_filter/channel_mixer/swresample.c'
     endif
 endif
 

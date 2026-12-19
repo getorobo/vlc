@@ -77,77 +77,63 @@ T.ItemDelegate {
 
     // Childs
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Item
+    Theme.colorSet: Theme.Item
 
-        focused: root.activeFocus
-        hovered: root.hovered
-        enabled: root.enabled
-    }
+    Theme.focused: root.activeFocus
+    Theme.hovered: root.hovered
+    Theme.enabled: root.enabled
 
-    // TODO: Qt bug 6.2: QTBUG-103604
-    DoubleClickIgnoringItem {
-        anchors.fill: parent
+    TapHandler {
+        // We need this for extra information such as modifiers
+        Component.onCompleted: {
+            canceled.connect(initialAction) // DragHandler stole the event
+        }
 
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds // TODO: Qt 6.2 bug: Use TapHandler.DragThreshold
+        onSingleTapped: (eventPoint, button) => {
+            initialAction()
 
-            grabPermissions: TapHandler.CanTakeOverFromHandlersOfDifferentType | TapHandler.ApprovesTakeOverByAnything
-
-            // We need this for extra information such as modifiers
-            Component.onCompleted: {
-                canceled.connect(initialAction) // DragHandler stole the event
-            }
-
-            onSingleTapped: (eventPoint, button) => {
-                initialAction()
-
-                if (!(root.selected && button === Qt.RightButton)) {
-                    view.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
-                    view.currentIndex = root.index
-                }
-            }
-
-            onDoubleTapped: (eventPoint, button) => {
-                if (button !== Qt.RightButton)
-                    MediaLib.addAndPlay(model.id);
-            }
-
-            function initialAction() {
-                root.forceActiveFocus(Qt.MouseFocusReason)
+            if (!(root.selected && button === Qt.RightButton)) {
+                view.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
+                view.currentIndex = root.index
             }
         }
 
-        DragHandler {
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+        onDoubleTapped: (eventPoint, button) => {
+            if (button !== Qt.RightButton)
+                MediaLib.addAndPlay(model.id);
+        }
 
-            target: null
+        function initialAction() {
+            root.forceActiveFocus(Qt.MouseFocusReason)
+        }
+    }
 
-            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
+    DragHandler {
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
 
-            onActiveChanged: {
-                const target = root.dragTarget
-                if (target) {
-                    if (active) {
-                        if (!selected) {
-                            view.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
-                            view.currentIndex = root.index
-                        }
+        target: null
 
-                        target.Drag.active = true
-                    } else {
-                        target.Drag.drop()
+        onActiveChanged: {
+            const target = root.dragTarget
+            if (target) {
+                if (active) {
+                    if (!selected) {
+                        view.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
+                        view.currentIndex = root.index
                     }
+
+                    target.Drag.active = true
+                } else {
+                    target.Drag.drop()
                 }
             }
         }
     }
 
     background: Widgets.AnimatedBackground {
-        enabled: theme.initialized
-        color: (root.isCurrent || root.selected) ? theme.bg.highlight : theme.bg.primary
-        border.color: visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        enabled: root.Theme.initialized
+        color: (root.isCurrent || root.selected) ? root.Theme.bg.highlight : root.Theme.bg.primary
+        border.color: visualFocus ? root.Theme.visualFocus : Qt.alpha(root.Theme.visualFocus, 0.0)
 
         Widgets.CurrentIndicator {
             anchors {
@@ -182,8 +168,8 @@ T.ItemDelegate {
 
             readonly property real eDPR: MainCtx.effectiveDevicePixelRatio(Window.window)
 
-            borderColor: (isCurrent || _isHover) ? theme.accent
-                                                 : theme.border
+            borderColor: (isCurrent || _isHover) ? root.Theme.accent
+                                                 : root.Theme.border
 
             borderWidth: VLCStyle.dp(1, VLCStyle.scale)
 
@@ -216,7 +202,7 @@ T.ItemDelegate {
                 text: (model.name) ? model.name
                                    : qsTr("Unknown artist")
 
-                color: theme.fg.primary
+                color: root.Theme.fg.primary
             }
         }
     }

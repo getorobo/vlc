@@ -48,12 +48,13 @@ NSString * const VLCLibraryModelRecentsMediaListReset = @"VLCLibraryModelRecents
 NSString * const VLCLibraryModelRecentAudioMediaListReset = @"VLCLibraryModelRecentAudioMediaListReset";
 NSString * const VLCLibraryModelRecentlyAddedVideoMediaListReset = @"VLCLibraryModelRecentlyAddedVideoMediaListReset";
 NSString * const VLCLibraryModelRecentlyAddedAudioMediaListReset = @"VLCLibraryModelRecentlyAddedAudioMediaListReset";
+NSString * const VLCLibraryModelHistoryMediaListReset = @"VLCLibraryModelHistoryMediaListReset";
 NSString * const VLCLibraryModelListOfShowsReset = @"VLCLibraryModelListOfShowsReset";
 NSString * const VLCLibraryModelListOfMoviesReset = @"VLCLibraryModelListOfMoviesReset";
-NSString * const VLCLibraryModelListOfGroupsReset = @"VLCLibraryModelListOfGroupsReset";
 
 NSString * const VLCLibraryModelPlaylistAdded = @"VLCLibraryModelPlaylistAdded";
 
+NSString * const VLCLibraryModelMediaItemDeleted = @"VLCLibraryModelMediaItemDeleted";
 NSString * const VLCLibraryModelAudioMediaItemDeleted = @"VLCLibraryModelAudioMediaItemDeleted";
 NSString * const VLCLibraryModelVideoMediaItemDeleted = @"VLCLibraryModelVideoMediaItemDeleted";
 NSString * const VLCLibraryModelRecentsMediaItemDeleted = @"VLCLibraryModelRecentsMediaItemDeleted";
@@ -61,10 +62,10 @@ NSString * const VLCLibraryModelRecentAudioMediaItemDeleted = @"VLCLibraryModelR
 NSString * const VLCLibraryModelAlbumDeleted = @"VLCLibraryModelAlbumDeleted";
 NSString * const VLCLibraryModelArtistDeleted = @"VLCLibraryModelArtistDeleted";
 NSString * const VLCLibraryModelGenreDeleted = @"VLCLibraryModelGenreDeleted";
-NSString * const VLCLibraryModelGroupDeleted = @"VLCLibraryModelGroupDeleted";
 NSString * const VLCLibraryModelPlaylistDeleted = @"VLCLibraryModelPlaylistDeleted";
 NSString * const VLCLibraryModelShowDeleted = @"VLCLibraryModelShowDeleted";
 
+NSString * const VLCLibraryModelMediaItemUpdated = @"VLCLibraryModelMediaItemUpdated";
 NSString * const VLCLibraryModelAudioMediaItemUpdated = @"VLCLibraryModelAudioMediaItemUpdated";
 NSString * const VLCLibraryModelVideoMediaItemUpdated = @"VLCLibraryModelVideoMediaItemUpdated";
 NSString * const VLCLibraryModelRecentsMediaItemUpdated = @"VLCLibraryModelRecentsMediaItemUpdated";
@@ -72,7 +73,6 @@ NSString * const VLCLibraryModelRecentAudioMediaItemUpdated = @"VLCLibraryModelR
 NSString * const VLCLibraryModelAlbumUpdated = @"VLCLibraryModelAlbumUpdated";
 NSString * const VLCLibraryModelArtistUpdated = @"VLCLibraryModelArtistUpdated";
 NSString * const VLCLibraryModelGenreUpdated = @"VLCLibraryModelGenreUpdated";
-NSString * const VLCLibraryModelGroupUpdated = @"VLCLibraryModelGroupUpdated";
 NSString * const VLCLibraryModelPlaylistUpdated = @"VLCLibraryModelPlaylistUpdated";
 NSString * const VLCLibraryModelShowUpdated = @"VLCLibraryModelShowUpdated";
 
@@ -98,15 +98,14 @@ NSString * const VLCLibraryModelDiscoveryFailed = @"VLCLibraryModelDiscoveryFail
     size_t _initialGenreCount;
     size_t _initialShowCount;
     size_t _initialMovieCount;
-    size_t _initialGroupCount;
     size_t _initialRecentsCount;
     size_t _initialRecentAudioCount;
+    size_t _initialHistoryCount;
 
     dispatch_queue_t _mediaItemCacheModificationQueue;
     dispatch_queue_t _albumCacheModificationQueue;
     dispatch_queue_t _artistCacheModificationQueue;
     dispatch_queue_t _genreCacheModificationQueue;
-    dispatch_queue_t _groupCacheModificationQueue;
     dispatch_queue_t _mediaTitlesCacheModificationQueue;
     NSCountedSet<NSString *> *_mediaTitleCounts;
     NSMutableDictionary<NSValue *, NSObject *> *_cacheUpdateTokens;
@@ -134,11 +133,11 @@ NSString * const VLCLibraryModelDiscoveryFailed = @"VLCLibraryModelDiscoveryFail
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedVideoMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryShow *> *cachedListOfShows;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMovie *> *cachedListOfMovies;
-@property (readwrite, nonatomic) NSArray<VLCMediaLibraryGroup *> *cachedListOfGroups;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentAudioMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentlyAddedVideoMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedRecentlyAddedAudioMedia;
+@property (readwrite, nonatomic) NSArray<VLCMediaLibraryMediaItem *> *cachedHistoryMedia;
 @property (readwrite, nonatomic) NSArray<VLCMediaLibraryEntryPoint *> *cachedListOfMonitoredFolders;
 @property (readwrite, nonatomic) NSArray<NSString *> *cachedMediaTitles;
 
@@ -147,11 +146,12 @@ NSString * const VLCLibraryModelDiscoveryFailed = @"VLCLibraryModelDiscoveryFail
 - (void)resetCachedListOfRecentAudioMedia;
 - (void)resetCachedListOfRecentlyAddedVideoMedia;
 - (void)resetCachedListOfRecentlyAddedAudioMedia;
+- (void)resetCachedListOfHistoryMedia;
+- (void)refreshCachedHistoryMediaIfNeededForMediaID:(nullable NSNumber *)mediaID;
 - (void)resetCachedListOfArtists;
 - (void)resetCachedListOfAlbums;
 - (void)resetCachedListOfGenres;
 - (void)resetCachedListOfShows;
-- (void)resetCachedListOfGroups;
 - (void)resetCachedListOfMonitoredFolders;
 - (void)mediaItemThumbnailGenerated:(VLCMediaLibraryMediaItem *)mediaItem;
 - (void)handleMediaItemAddedEvent:(const vlc_ml_event_t * const)p_event;
@@ -160,13 +160,11 @@ NSString * const VLCLibraryModelDiscoveryFailed = @"VLCLibraryModelDiscoveryFail
 - (void)handleAlbumDeletionEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleArtistDeletionEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleGenreDeletionEvent:(const vlc_ml_event_t * const)p_event;
-- (void)handleGroupDeletionEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handlePlaylistDeletionEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleMediaItemUpdateEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleAlbumUpdateEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleArtistUpdateEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handleGenreUpdateEvent:(const vlc_ml_event_t * const)p_event;
-- (void)handleGroupUpdateEvent:(const vlc_ml_event_t * const)p_event;
 - (void)handlePlaylistUpdateEvent:(const vlc_ml_event_t * const)p_event;
 - (void)performAfterCacheWritesOnQueue:(dispatch_queue_t)queue
                                  block:(dispatch_block_t)block;
@@ -193,6 +191,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                 [libraryModel handleMediaItemDeletionEvent:p_event];
                 break;
             case VLC_ML_EVENT_MEDIA_THUMBNAIL_GENERATED:
+                // Medialibrary also delivers MEDIA_UPDATED when it stores the artwork.
                 if (p_event->media_thumbnail_generated.b_success) {
                     VLCMediaLibraryMediaItem *mediaItem = [[VLCMediaLibraryMediaItem alloc] initWithMediaItem:(struct vlc_ml_media_t *)p_event->media_thumbnail_generated.p_media];
                     if (mediaItem == nil) {
@@ -230,15 +229,6 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
             case VLC_ML_EVENT_GENRE_DELETED:
                 [libraryModel handleGenreDeletionEvent:p_event];
                 break;
-            case VLC_ML_EVENT_GROUP_ADDED:
-                [libraryModel resetCachedListOfGroups];
-                break;
-            case VLC_ML_EVENT_GROUP_UPDATED:
-                [libraryModel handleGroupUpdateEvent:p_event];
-                break;
-            case VLC_ML_EVENT_GROUP_DELETED:
-                [libraryModel handleGroupDeletionEvent:p_event];
-                break;
             case VLC_ML_EVENT_PLAYLIST_ADDED:
                 [libraryModel handlePlaylistAddedEvent:p_event];
                 break;
@@ -256,6 +246,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
             case VLC_ML_EVENT_HISTORY_CHANGED:
                 [libraryModel resetCachedListOfRecentMedia];
                 [libraryModel resetCachedListOfRecentAudioMedia];
+                [libraryModel refreshCachedHistoryMediaIfNeededForMediaID:nil];
                 break;
             case VLC_ML_EVENT_FAVORITES_CHANGED:
             {
@@ -314,14 +305,15 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 @synthesize cachedRecentAudioMedia = _cachedRecentAudioMedia;
 @synthesize cachedRecentlyAddedVideoMedia = _cachedRecentlyAddedVideoMedia;
 @synthesize cachedRecentlyAddedAudioMedia = _cachedRecentlyAddedAudioMedia;
+@synthesize cachedHistoryMedia = _cachedHistoryMedia;
 @synthesize cachedListOfShows = _cachedListOfShows;
 @synthesize cachedListOfMovies = _cachedListOfMovies;
 @synthesize cachedListOfMonitoredFolders = _cachedListOfMonitoredFolders;
 @synthesize cachedAlbums = _cachedAlbums;
 @synthesize cachedArtists = _cachedArtists;
 @synthesize cachedGenres = _cachedGenres;
-@synthesize cachedListOfGroups = _cachedListOfGroups;
 @synthesize cachedMediaTitles = _cachedMediaTitles;
+@synthesize filterString = _filterString;
 
 + (NSUInteger)modelIndexFromModelItemNotification:(NSNotification * const)aNotification
 {
@@ -351,7 +343,6 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         _albumCacheModificationQueue = dispatch_queue_create("albumCacheModificationQueue", DISPATCH_QUEUE_CONCURRENT);
         _artistCacheModificationQueue = dispatch_queue_create("artistCacheModificationQueue", DISPATCH_QUEUE_CONCURRENT);
         _genreCacheModificationQueue = dispatch_queue_create("genreCacheModificationQueue", DISPATCH_QUEUE_CONCURRENT);
-        _groupCacheModificationQueue = dispatch_queue_create("groupCacheModificationQueue", DISPATCH_QUEUE_CONCURRENT);
         _mediaTitlesCacheModificationQueue = dispatch_queue_create("mediaTitlesCacheModificationQueue", DISPATCH_QUEUE_CONCURRENT);
         _mediaTitleCounts = [NSCountedSet new];
         _cacheUpdateTokens = NSMutableDictionary.dictionary;
@@ -385,7 +376,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
             self->_initialGenreCount = vlc_ml_count_genres(self->_p_mediaLibrary, &queryParameters);
             self->_initialShowCount = vlc_ml_count_shows(self->_p_mediaLibrary, &queryParameters);
             self->_initialMovieCount = vlc_ml_count_movies(self->_p_mediaLibrary, &queryParameters);
-            self->_initialGroupCount = vlc_ml_count_groups(self->_p_mediaLibrary, &queryParameters);
+            self->_initialHistoryCount = vlc_ml_count_history(self->_p_mediaLibrary, &queryParameters, VLC_ML_HISTORY_TYPE_GLOBAL);
 
             queryParameters.i_nbResults = self->_recentMediaLimit;
             self->_initialRecentsCount = vlc_ml_count_video_history(self->_p_mediaLibrary, &queryParameters);
@@ -401,6 +392,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 {
     if (_p_eventCallback) {
         vlc_ml_event_unregister_callback(_p_mediaLibrary, _p_eventCallback);
+        _p_eventCallback = NULL;
     }
 }
 
@@ -469,6 +461,13 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     }];
 }
 
+- (NSArray<VLCMediaLibraryMediaItem *> *)cachedHistoryMedia
+{
+    return [self readCacheOnQueue:_mediaItemCacheModificationQueue withBlock:^NSArray *{
+        return self->_cachedHistoryMedia;
+    }];
+}
+
 - (NSArray<VLCMediaLibraryShow *> *)cachedListOfShows
 {
     return [self readCacheOnQueue:_mediaItemCacheModificationQueue withBlock:^NSArray *{
@@ -511,13 +510,6 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     }];
 }
 
-- (NSArray<VLCMediaLibraryGroup *> *)cachedListOfGroups
-{
-    return [self readCacheOnQueue:_groupCacheModificationQueue withBlock:^NSArray *{
-        return self->_cachedListOfGroups;
-    }];
-}
-
 - (NSArray<NSString *> *)cachedMediaTitles
 {
     return [self readCacheOnQueue:_mediaTitlesCacheModificationQueue withBlock:^NSArray *{
@@ -527,10 +519,10 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
 #pragma mark - Custom Thread-Safe Cache Setters
 
-- (void)setCachedAudioMedia:(NSArray *)cachedAudioMedia
+- (void)setCachedAudioMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedAudioMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedAudioMedia)];
-    NSArray * const media = [cachedAudioMedia copy];
+    NSArray<VLCMediaLibraryMediaItem *> * const media = [cachedAudioMedia copy];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
         [self replaceMediaTitlesFromMedia:self->_cachedAudioMedia withMedia:media];
         self->_cachedAudioMedia = media;
@@ -538,10 +530,10 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedVideoMedia:(NSArray *)cachedVideoMedia
+- (void)setCachedVideoMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedVideoMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedVideoMedia)];
-    NSArray * const media = [cachedVideoMedia copy];
+    NSArray<VLCMediaLibraryMediaItem *> * const media = [cachedVideoMedia copy];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
         [self replaceMediaTitlesFromMedia:self->_cachedVideoMedia withMedia:media];
         self->_cachedVideoMedia = media;
@@ -549,7 +541,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedRecentMedia:(NSArray *)cachedRecentMedia
+- (void)setCachedRecentMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedRecentMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedRecentMedia)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
@@ -557,7 +549,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedRecentAudioMedia:(NSArray *)cachedRecentAudioMedia
+- (void)setCachedRecentAudioMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedRecentAudioMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedRecentAudioMedia)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
@@ -565,7 +557,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedRecentlyAddedVideoMedia:(NSArray *)cachedRecentlyAddedVideoMedia
+- (void)setCachedRecentlyAddedVideoMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedRecentlyAddedVideoMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedRecentlyAddedVideoMedia)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
@@ -573,11 +565,19 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedRecentlyAddedAudioMedia:(NSArray *)cachedRecentlyAddedAudioMedia
+- (void)setCachedRecentlyAddedAudioMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedRecentlyAddedAudioMedia
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedRecentlyAddedAudioMedia)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
         self->_cachedRecentlyAddedAudioMedia = [cachedRecentlyAddedAudioMedia copy];
+    });
+}
+
+- (void)setCachedHistoryMedia:(NSArray<VLCMediaLibraryMediaItem *> *)cachedHistoryMedia
+{
+    [self invalidateCacheUpdateForGetter:@selector(cachedHistoryMedia)];
+    dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
+        self->_cachedHistoryMedia = [cachedHistoryMedia copy];
     });
 }
 
@@ -624,6 +624,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
         NSDictionary<NSNumber *, NSNumber *> * const showIDs = [self showIDsByEpisodeIDForShows:shows];
         if (showIDs == nil) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedListOfShows)];
             return;
         }
         [self performCacheWriteForGeneration:generation
@@ -636,7 +637,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedListOfMovies:(NSArray *)cachedListOfMovies
+- (void)setCachedListOfMovies:(NSArray<VLCMediaLibraryMovie *> *)cachedListOfMovies
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedListOfMovies)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
@@ -644,7 +645,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedListOfMonitoredFolders:(NSArray *)cachedListOfMonitoredFolders
+- (void)setCachedListOfMonitoredFolders:(NSArray<VLCMediaLibraryEntryPoint *> *)cachedListOfMonitoredFolders
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedListOfMonitoredFolders)];
     dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
@@ -652,7 +653,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedAlbums:(NSArray *)cachedAlbums
+- (void)setCachedAlbums:(NSArray<VLCMediaLibraryAlbum *> *)cachedAlbums
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedAlbums)];
     dispatch_barrier_async(_albumCacheModificationQueue, ^{
@@ -661,7 +662,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedArtists:(NSArray *)cachedArtists
+- (void)setCachedArtists:(NSArray<VLCMediaLibraryArtist *> *)cachedArtists
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedArtists)];
     dispatch_barrier_async(_artistCacheModificationQueue, ^{
@@ -670,7 +671,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedGenres:(NSArray *)cachedGenres
+- (void)setCachedGenres:(NSArray<VLCMediaLibraryGenre *> *)cachedGenres
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedGenres)];
     dispatch_barrier_async(_genreCacheModificationQueue, ^{
@@ -679,15 +680,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)setCachedListOfGroups:(NSArray *)cachedListOfGroups
-{
-    [self invalidateCacheUpdateForGetter:@selector(cachedListOfGroups)];
-    dispatch_barrier_async(_groupCacheModificationQueue, ^{
-        self->_cachedListOfGroups = [cachedListOfGroups copy];
-    });
-}
-
-- (void)setCachedMediaTitles:(NSArray *)cachedMediaTitles
+- (void)setCachedMediaTitles:(NSArray<NSString *> *)cachedMediaTitles
 {
     [self invalidateCacheUpdateForGetter:@selector(cachedMediaTitles)];
     dispatch_barrier_async(_mediaTitlesCacheModificationQueue, ^{
@@ -701,7 +694,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     if (cache == nil) {
         [self resetCachedListOfAudioMedia];
 
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             const vlc_ml_query_params_t queryParams = [self queryParams];
             return vlc_ml_count_audio_media(_p_mediaLibrary, &queryParams);
         }
@@ -713,9 +706,13 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
 - (vlc_ml_query_params_t)queryParams
 {
-    const vlc_ml_query_params_t queryParams = { .psz_pattern = self->_filterString.length > 0 ? [self->_filterString UTF8String] : NULL, 
-                                                .i_sort = self->_sortCriteria, 
-                                                .b_desc = self->_sortDescending };
+    NSString * const filterString = self.filterString;
+    const vlc_ml_query_params_t queryParams = {
+        // UTF8String's interior pointer remains valid through this autorelease pool.
+        .psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL,
+        .i_sort = _sortCriteria,
+        .b_desc = _sortDescending,
+    };
     return queryParams;
 }
 
@@ -765,9 +762,18 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     }
 }
 
+- (void)cancelCacheUpdateForToken:(NSObject *)token getter:(SEL)getter
+{
+    @synchronized (_cacheUpdateTokens) {
+        if ([self isCurrentCacheUpdate:token forGetter:getter]) {
+            [self invalidateCacheUpdateForGetter:getter];
+        }
+    }
+}
+
 - (void)performCacheMutationForGetters:(const SEL *)getters
-                                count:(NSUInteger)count
-                                block:(dispatch_block_t)block
+                                 count:(NSUInteger)count
+                                 block:(dispatch_block_t)block
 {
     @synchronized (_cacheUpdateTokens) {
         BOOL pending[count];
@@ -795,14 +801,14 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                 [self resetCachedListOfRecentlyAddedVideoMedia];
             else if (getter == @selector(cachedRecentlyAddedAudioMedia))
                 [self resetCachedListOfRecentlyAddedAudioMedia];
+            else if (getter == @selector(cachedHistoryMedia))
+                [self resetCachedListOfHistoryMedia];
             else if (getter == @selector(cachedArtists))
                 [self resetCachedListOfArtists];
             else if (getter == @selector(cachedAlbums))
                 [self resetCachedListOfAlbums];
             else if (getter == @selector(cachedGenres))
                 [self resetCachedListOfGenres];
-            else if (getter == @selector(cachedListOfGroups))
-                [self resetCachedListOfGroups];
             else if (getter == @selector(cachedListOfShows))
                 [self resetCachedListOfShows];
             else if (getter == @selector(cachedListOfMovies))
@@ -845,8 +851,9 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         vlc_ml_query_params_t queryParams = capturedParams;
         queryParams.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
         vlc_ml_media_list_t * const p_media_list = vlc_ml_list_audio_media(self->_p_mediaLibrary, &queryParams);
-        NSArray * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
+        NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
         if (mediaArray == nil) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedAudioMedia)];
             return;
         }
         vlc_ml_media_list_release(p_media_list);
@@ -879,7 +886,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     NSArray<VLCMediaLibraryArtist *> * const cache = self.cachedArtists;
     if (cache == nil) {
         [self resetCachedListOfArtists];
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             const vlc_ml_query_params_t queryParams = [self queryParams];
             return vlc_ml_count_artists(_p_mediaLibrary, &queryParams, true);
         }
@@ -901,7 +908,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         queryParams.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
         vlc_ml_artist_list_t * const p_artist_list = vlc_ml_list_artists(self->_p_mediaLibrary, &queryParams, YES);
         const size_t numberOfArtists = p_artist_list->i_nb_items;
-        NSMutableArray * const mutableArtistArray = [[NSMutableArray alloc] initWithCapacity:numberOfArtists];
+        NSMutableArray<VLCMediaLibraryArtist *> * const mutableArtistArray = [[NSMutableArray alloc] initWithCapacity:numberOfArtists];
 
         for (size_t x = 0; x < numberOfArtists; x++) {
             VLCMediaLibraryArtist * const artist = [[VLCMediaLibraryArtist alloc] initWithArtist:&p_artist_list->p_items[x]];
@@ -944,7 +951,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     NSArray<VLCMediaLibraryAlbum *> * const cache = self.cachedAlbums;
     if (cache == nil) {
         [self resetCachedListOfAlbums];
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             const vlc_ml_query_params_t queryParams = [self queryParams];
             return vlc_ml_count_albums(_p_mediaLibrary, &queryParams);
         }
@@ -966,7 +973,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         queryParams.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
         vlc_ml_album_list_t * const p_album_list = vlc_ml_list_albums(self->_p_mediaLibrary, &queryParams);
         const size_t numberOfAlbums = p_album_list->i_nb_items;
-        NSMutableArray * const mutableAlbumArray = [[NSMutableArray alloc] initWithCapacity:numberOfAlbums];
+        NSMutableArray<VLCMediaLibraryAlbum *> * const mutableAlbumArray = [[NSMutableArray alloc] initWithCapacity:numberOfAlbums];
 
         for (size_t x = 0; x < numberOfAlbums; x++) {
             VLCMediaLibraryAlbum * const album = [[VLCMediaLibraryAlbum alloc] initWithAlbum:&p_album_list->p_items[x]];
@@ -1006,7 +1013,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     NSArray<VLCMediaLibraryGenre *> * const cache = self.cachedGenres;
     if (cache == nil) {
         [self resetCachedListOfGenres];
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             const vlc_ml_query_params_t queryParams = [self queryParams];
             return vlc_ml_count_genres(_p_mediaLibrary, &queryParams);
         }
@@ -1028,7 +1035,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         queryParams.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
         vlc_ml_genre_list_t * const p_genre_list = vlc_ml_list_genres(self->_p_mediaLibrary, &queryParams);
         const size_t numberOfGenres = p_genre_list->i_nb_items;
-        NSMutableArray * const mutableGenreArray = [[NSMutableArray alloc] initWithCapacity:numberOfGenres];
+        NSMutableArray<VLCMediaLibraryGenre *> * const mutableGenreArray = [[NSMutableArray alloc] initWithCapacity:numberOfGenres];
 
         for (size_t x = 0; x < numberOfGenres; x++) {
             VLCMediaLibraryGenre * const genre = [[VLCMediaLibraryGenre alloc] initWithGenre:&p_genre_list->p_items[x]];
@@ -1069,7 +1076,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     if (cache == nil) {
         [self resetCachedListOfVideoMedia];
 
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             const vlc_ml_query_params_t queryParams = [self queryParams];
             return vlc_ml_count_video_media(_p_mediaLibrary, &queryParams);
         }
@@ -1091,9 +1098,10 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         queryParameters.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
         vlc_ml_media_list_t *p_media_list = vlc_ml_list_video_media(self->_p_mediaLibrary, &queryParameters);
         if (p_media_list == NULL) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedVideoMedia)];
             return;
         }
-        NSMutableArray *mutableArray = [[NSMutableArray alloc] initWithCapacity:p_media_list->i_nb_items];
+        NSMutableArray<VLCMediaLibraryMediaItem *> *mutableArray = [[NSMutableArray alloc] initWithCapacity:p_media_list->i_nb_items];
         for (size_t x = 0; x < p_media_list->i_nb_items; x++) {
             VLCMediaLibraryMediaItem *mediaItem = [[VLCMediaLibraryMediaItem alloc] initWithMediaItem:&p_media_list->p_items[x]];
             if (mediaItem != nil) {
@@ -1204,7 +1212,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
 - (void)getListOfRecentMediaOfType:(vlc_ml_media_type_t)type
                     withCountLimit:(size_t)countLimit
-                    withCompletion:(void (^)(NSArray *recentMediaArray))completionHandler
+                    withCompletion:(void (^)(NSArray<VLCMediaLibraryMediaItem *> *recentMediaArray))completionHandler
 {
     NSString * const filterString = [self.filterString copy];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
@@ -1219,8 +1227,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         else if (type == VLC_ML_MEDIA_TYPE_AUDIO)
             p_media_list = vlc_ml_list_audio_history(self->_p_mediaLibrary, &queryParameters);
 
-        NSArray * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
+        NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
         if (mediaArray == nil) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completionHandler(nil);
+            });
             return;
         }
         vlc_ml_media_list_release(p_media_list);
@@ -1232,9 +1243,10 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
 - (size_t)countOfRecentVideoMediaWithCountLimit:(size_t)countLimit
 {
+    NSString * const filterString = self.filterString;
     vlc_ml_query_params_t queryParameters = vlc_ml_query_params_create();
     queryParameters.i_nbResults = countLimit;
-    queryParameters.psz_pattern = self->_filterString.length > 0 ? self->_filterString.UTF8String : NULL;
+    queryParameters.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
     return vlc_ml_count_video_history(self->_p_mediaLibrary, &queryParameters);
 }
 
@@ -1245,7 +1257,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                                                   generation:&generation];
     [self getListOfRecentMediaOfType:VLC_ML_MEDIA_TYPE_VIDEO
                       withCountLimit:_recentMediaLimit
-                      withCompletion:^(NSArray * const mediaArray) {
+                      withCompletion:^(NSArray<VLCMediaLibraryMediaItem *> * const mediaArray) {
+        if (mediaArray == nil) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedRecentMedia)];
+            return;
+        }
         [self performCacheWriteForGeneration:generation
                                        token:token
                                       getter:@selector(cachedRecentMedia)
@@ -1265,7 +1281,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     if (cache == nil) {
         [self resetCachedListOfRecentMedia];
         // Return the filtered count immediately during search, otherwise keep the startup fast path.
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             return [self countOfRecentVideoMediaWithCountLimit:_recentMediaLimit];
         }
         return _initialRecentsCount;
@@ -1289,7 +1305,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                                                   generation:&generation];
     [self getListOfRecentMediaOfType:VLC_ML_MEDIA_TYPE_AUDIO
                       withCountLimit:_recentAudioMediaLimit
-                      withCompletion:^(NSArray * const mediaArray) {
+                      withCompletion:^(NSArray<VLCMediaLibraryMediaItem *> * const mediaArray) {
+        if (mediaArray == nil) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedRecentAudioMedia)];
+            return;
+        }
         [self performCacheWriteForGeneration:generation
                                        token:token
                                       getter:@selector(cachedRecentAudioMedia)
@@ -1308,7 +1328,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     NSArray<VLCMediaLibraryMediaItem *> * const cache = self.cachedRecentAudioMedia;
     if (cache == nil) {
         [self resetCachedListOfRecentAudioMedia];
-        if (_filterString.length > 0) {
+        if (self.filterString.length > 0) {
             vlc_ml_query_params_t queryParams = [self queryParams];
             queryParams.i_nbResults = _recentAudioMediaLimit;
             return vlc_ml_count_audio_history(_p_mediaLibrary, &queryParams);
@@ -1358,13 +1378,9 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         vlc_ml_media_list_t * const mediaList = audio
             ? vlc_ml_list_audio_media(self->_p_mediaLibrary, &queryParams)
             : vlc_ml_list_video_media(self->_p_mediaLibrary, &queryParams);
-        NSArray * const media = [NSArray arrayFromVlcMediaList:mediaList];
+        NSArray<VLCMediaLibraryMediaItem *> * const media = [NSArray arrayFromVlcMediaList:mediaList];
         if (media == nil) {
-            @synchronized (self->_cacheUpdateTokens) {
-                if ([self isCurrentCacheUpdate:token forGetter:getter]) {
-                    [self invalidateCacheUpdateForGetter:getter];
-                }
-            }
+            [self cancelCacheUpdateForToken:token getter:getter];
             return;
         }
         vlc_ml_media_list_release(mediaList);
@@ -1411,6 +1427,111 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     return cache;
 }
 
+- (void)resetCachedListOfHistoryMedia
+{
+    NSUInteger generation;
+    NSObject * const token = [self beginCacheUpdateForGetter:@selector(cachedHistoryMedia)
+                                                            generation:&generation];
+    NSString * const filterString = [self.filterString copy];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+        vlc_ml_query_params_t queryParameters = vlc_ml_query_params_create();
+        queryParameters.b_desc = true;
+        queryParameters.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
+        // History's default ordering is the last playback date, independent of library sorting.
+        vlc_ml_media_list_t * const mediaList =
+            vlc_ml_list_history(self->_p_mediaLibrary, &queryParameters, VLC_ML_HISTORY_TYPE_GLOBAL);
+        NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:mediaList];
+        if (mediaArray == nil) {
+            return;
+        }
+        vlc_ml_media_list_release(mediaList);
+        [self performCacheWriteForGeneration:generation
+                                       token:token
+                                      getter:@selector(cachedHistoryMedia)
+                                     onQueue:self->_mediaItemCacheModificationQueue
+                                       block:^{
+            self->_cachedHistoryMedia = mediaArray;
+            [self performAfterCacheWritesOnQueue:self->_mediaItemCacheModificationQueue block:^{
+                [self.changeDelegate notifyChange:VLCLibraryModelHistoryMediaListReset withObject:self];
+            }];
+        }];
+    });
+}
+
+- (void)refreshCachedHistoryMediaIfNeededForMediaID:(NSNumber *)mediaID
+{
+    const NSUInteger generation = self.cacheGeneration;
+    dispatch_barrier_async(_mediaItemCacheModificationQueue, ^{
+        if (generation != self.cacheGeneration) {
+            return;
+        }
+        @synchronized (self->_cacheUpdateTokens) {
+            const BOOL pending = [self->_pendingCacheUpdates containsObject:
+                [NSValue valueWithPointer:@selector(cachedHistoryMedia)]];
+            NSArray<VLCMediaLibraryMediaItem *> * const history = self->_cachedHistoryMedia;
+            // A pending snapshot may still contain an item absent from the current cache.
+            if (!pending) {
+                if (history == nil) {
+                    return;
+                }
+                if (mediaID != nil &&
+                    [history indexOfObjectPassingTest:^BOOL(VLCMediaLibraryMediaItem *item,
+                                                            NSUInteger __unused index,
+                                                            BOOL * __unused stop) {
+                    return item.libraryID == mediaID.longLongValue;
+                }] == NSNotFound) {
+                    return;
+                }
+            }
+            [self resetCachedListOfHistoryMedia];
+        }
+    });
+}
+
+- (size_t)numberOfHistoryMedia
+{
+    NSArray<VLCMediaLibraryMediaItem *> * const cache = self.cachedHistoryMedia;
+    if (cache == nil) {
+        [self resetCachedListOfHistoryMedia];
+        if (_filterString.length > 0) {
+            vlc_ml_query_params_t queryParameters = vlc_ml_query_params_create();
+            queryParameters.psz_pattern = _filterString.UTF8String;
+            return vlc_ml_count_history(_p_mediaLibrary, &queryParameters, VLC_ML_HISTORY_TYPE_GLOBAL);
+        }
+        return _initialHistoryCount;
+    }
+    return cache.count;
+}
+
+- (NSArray<VLCMediaLibraryMediaItem *> *)listOfHistoryMedia
+{
+    NSArray<VLCMediaLibraryMediaItem *> * const cache = self.cachedHistoryMedia;
+    if (cache == nil) {
+        [self resetCachedListOfHistoryMedia];
+    }
+    return cache;
+}
+
+- (NSArray<VLCMediaLibraryMediaItem *> *)listOfMostPlayedAudioMedia
+{
+    NSString * const filterString = self.filterString;
+    const vlc_ml_query_params_t queryParams = {
+        .psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL,
+        .i_sort = VLC_ML_SORTING_PLAYCOUNT,
+        // The media library sorts play counts highest first by default.
+        .b_desc = false,
+        .i_nbResults = 20,
+    };
+    vlc_ml_media_list_t * const mediaList = vlc_ml_list_audio_media(_p_mediaLibrary, &queryParams);
+    NSArray<VLCMediaLibraryMediaItem *> * const items = [NSArray arrayFromVlcMediaList:mediaList];
+    vlc_ml_media_list_release(mediaList);
+
+    NSPredicate * const played = [NSPredicate predicateWithBlock:^BOOL(VLCMediaLibraryMediaItem *item, NSDictionary * __unused bindings) {
+        return item.playCount > 0;
+    }];
+    return [items filteredArrayUsingPredicate:played] ?: @[];
+}
+
 - (void)resetCachedListOfShows
 {
     NSUInteger generation;
@@ -1419,10 +1540,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
         vlc_ml_show_list_t * const p_show_list = vlc_ml_list_shows(self->_p_mediaLibrary, NULL);
         if (p_show_list == NULL) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedListOfShows)];
             return;
         }
         const size_t itemCount = p_show_list->i_nb_items;
-        NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:itemCount];
+        NSMutableArray<VLCMediaLibraryShow *> * const mutableArray = [[NSMutableArray alloc] initWithCapacity:itemCount];
         for (size_t x = 0; x < p_show_list->i_nb_items; x++) {
             vlc_ml_show_t * const p_vlc_show = &p_show_list->p_items[x];
             VLCMediaLibraryShow * const show = [[VLCMediaLibraryShow alloc] initWithShow:p_vlc_show];
@@ -1433,6 +1555,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         vlc_ml_show_list_release(p_show_list);
         NSDictionary<NSNumber *, NSNumber *> * const showIDs = [self showIDsByEpisodeIDForShows:mutableArray];
         if (showIDs == nil) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedListOfShows)];
             return;
         }
         [self performCacheWriteForGeneration:generation
@@ -1535,10 +1658,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
         vlc_ml_media_list_t * const p_movie_list = vlc_ml_list_movies(self->_p_mediaLibrary, NULL);
         if (p_movie_list == NULL) {
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedListOfMovies)];
             return;
         }
         const size_t itemCount = p_movie_list->i_nb_items;
-        NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:itemCount];
+        NSMutableArray<VLCMediaLibraryMovie *> * const mutableArray = [[NSMutableArray alloc] initWithCapacity:itemCount];
         for (size_t x = 0; x < p_movie_list->i_nb_items; x++) {
             vlc_ml_media_t * const p_vlc_media = &p_movie_list->p_items[x];
             // Defensive: only add if subtype is MOVIE
@@ -1603,73 +1727,14 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     return cache;
 }
 
-- (size_t)numberOfGroups
-{
-    NSArray<VLCMediaLibraryGroup *> * const cache = self.cachedListOfGroups;
-    if (cache == nil) {
-        [self resetCachedListOfGroups];
-        if (_filterString.length > 0) {
-            const vlc_ml_query_params_t queryParams = [self queryParams];
-            return vlc_ml_count_groups(_p_mediaLibrary, &queryParams);
-        }
-        // Return initial count here, otherwise it will return 0 on the first time
-        return _initialGroupCount;
-    }
-    return cache.count;
-}
-
-- (NSArray<VLCMediaLibraryGroup *> *)listOfGroups
-{
-    NSArray<VLCMediaLibraryGroup *> * const cache = self.cachedListOfGroups;
-    if (cache == nil) {
-        [self resetCachedListOfGroups];
-    }
-    return cache;
-}
-
-- (void)resetCachedListOfGroups
-{
-    NSUInteger generation;
-    NSObject * const token = [self beginCacheUpdateForGetter:@selector(cachedListOfGroups)
-                                                  generation:&generation];
-    NSString * const filterString = [self.filterString copy];
-    const vlc_ml_query_params_t capturedParams = [self queryParams];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
-        vlc_ml_query_params_t queryParams = capturedParams;
-        queryParams.psz_pattern = filterString.length > 0 ? filterString.UTF8String : NULL;
-        vlc_ml_group_list_t * const p_group_list =
-            vlc_ml_list_groups(self->_p_mediaLibrary, &queryParams);
-        if (p_group_list == NULL) {
-            return;
-        }
-        const size_t itemCount = p_group_list->i_nb_items;
-        NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:itemCount];
-        for (size_t x = 0; x < p_group_list->i_nb_items; x++) {
-            vlc_ml_group_t * const p_vlc_group = &p_group_list->p_items[x];
-            VLCMediaLibraryGroup * const group = [[VLCMediaLibraryGroup alloc] initWithGroup:p_vlc_group];
-            if (group) {
-                [mutableArray addObject:group];
-            }
-        }
-        vlc_ml_group_list_release(p_group_list);
-        [self performCacheWriteForGeneration:generation
-                                       token:token
-                                      getter:@selector(cachedListOfGroups)
-                                     onQueue:self->_groupCacheModificationQueue
-                                       block:^{
-            self->_cachedListOfGroups = mutableArray.copy;
-            [self performAfterCacheWritesOnQueue:self->_groupCacheModificationQueue block:^{
-                [self.changeDelegate notifyChange:VLCLibraryModelListOfGroupsReset withObject:self];
-            }];
-        }];
-    });
-}
-
 - (void)handleMediaItemAddedEvent:(const vlc_ml_event_t * const)p_event
 {
     NSParameterAssert(p_event);
     const vlc_ml_media_t * const p_media = p_event->creation.p_media;
     NSParameterAssert(p_media);
+    if (p_media->i_last_played_date > 0) {
+        [self refreshCachedHistoryMediaIfNeededForMediaID:nil];
+    }
 
     if (p_media->i_type == VLC_ML_MEDIA_TYPE_AUDIO || p_media->i_type == VLC_ML_MEDIA_TYPE_UNKNOWN) {
         [self resetCachedListOfAudioMedia];
@@ -1726,10 +1791,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         vlc_ml_folder_list_t *pp_entrypoints = vlc_ml_list_entry_points(self->_p_mediaLibrary, NULL);
         if (pp_entrypoints == NULL) {
             msg_Err(getIntf(), "failed to retrieve list of monitored library folders");
+            [self cancelCacheUpdateForToken:token getter:@selector(cachedListOfMonitoredFolders)];
             return;
         }
 
-        NSMutableArray * const mutableArray =
+        NSMutableArray<VLCMediaLibraryEntryPoint *> * const mutableArray =
             [[NSMutableArray alloc] initWithCapacity:pp_entrypoints->i_nb_items];
 
         for (size_t x = 0; x < pp_entrypoints->i_nb_items; x++) {
@@ -1787,7 +1853,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     if (p_albumList == NULL) {
         return nil;
     }
-    NSMutableArray *mutableArray = [[NSMutableArray alloc] initWithCapacity:p_albumList->i_nb_items];
+    NSMutableArray<VLCMediaLibraryAlbum *> *mutableArray = [[NSMutableArray alloc] initWithCapacity:p_albumList->i_nb_items];
     for (size_t x = 0; x < p_albumList->i_nb_items; x++) {
         VLCMediaLibraryAlbum *album = [[VLCMediaLibraryAlbum alloc] initWithAlbum:&p_albumList->p_items[x]];
         [mutableArray addObject:album];
@@ -1799,11 +1865,13 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 - (NSArray<id<VLCMediaLibraryItemProtocol>> *)listOfLibraryItemsOfParentType:(const VLCMediaLibraryParentGroupType)parentType
 {
     switch(parentType) {
+    case VLCMediaLibraryParentGroupTypeFavoriteAudios:
+        return self.listOfFavoriteAudioMedia;
     case VLCMediaLibraryParentGroupTypeAllFavorites:
     {
         const vlc_ml_query_params_t queryParams = [self queryParams];
         vlc_ml_media_list_t * const p_media_list = vlc_ml_list_favorite_media(_p_mediaLibrary, &queryParams);
-        NSArray * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
+        NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
         if (p_media_list) {
             vlc_ml_media_list_release(p_media_list);
         }
@@ -1819,12 +1887,16 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         return self.listOfAudioMedia;
     case VLCMediaLibraryParentGroupTypeVideoLibrary:
         return self.listOfVideoMedia;
+    case VLCMediaLibraryParentGroupTypeRecentAudios:
+        return self.listOfRecentAudioMedia;
     case VLCMediaLibraryParentGroupTypeRecentVideos:
         return self.listOfRecentMedia;
     case VLCMediaLibraryParentGroupTypeRecentlyAddedVideos:
         return self.listOfRecentlyAddedVideoMedia;
     case VLCMediaLibraryParentGroupTypeRecentlyAddedAudios:
         return self.listOfRecentlyAddedAudioMedia;
+    case VLCMediaLibraryParentGroupTypeMostPlayedAudios:
+        return self.listOfMostPlayedAudioMedia;
     case VLCMediaLibraryParentGroupTypeUnknown:
     default:
         return nil;
@@ -1855,13 +1927,21 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     [self dropCaches];
 }
 
+- (NSString *)filterString
+{
+    @synchronized (self) {
+        return _filterString;
+    }
+}
+
 - (void)setFilterString:(NSString *)filterString
 {
-    if([filterString isEqualToString:_filterString]) {
-        return;
+    @synchronized (self) {
+        if ([filterString isEqualToString:_filterString]) {
+            return;
+        }
+        _filterString = [filterString copy];
     }
-
-    _filterString = filterString;
     [self dropCaches];
 }
 
@@ -1877,7 +1957,6 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         _albumCacheModificationQueue,
         _artistCacheModificationQueue,
         _genreCacheModificationQueue,
-        _groupCacheModificationQueue,
         _mediaTitlesCacheModificationQueue,
     };
     const NSUInteger cacheQueueCount = sizeof(cacheQueues) / sizeof(cacheQueues[0]);
@@ -1893,13 +1972,13 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     self.cachedRecentAudioMedia = nil;
     self.cachedRecentlyAddedVideoMedia = nil;
     self.cachedRecentlyAddedAudioMedia = nil;
+    self.cachedHistoryMedia = nil;
     self.cachedListOfShows = nil;
     self.cachedListOfMovies = nil;
     self.cachedListOfMonitoredFolders = nil;
     self.cachedAlbums = nil;
     self.cachedArtists = nil;
     self.cachedGenres = nil;
-    self.cachedListOfGroups = nil;
 
     // Barrier sentinels complete after the setter writes on each queue.
     for (NSUInteger index = 0; index < cacheQueueCount; index++) {
@@ -1915,7 +1994,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     });
 }
 
-- (void)performActionOnMediaItemInCache:(const int64_t)libraryId 
+- (void)performActionOnMediaItemInCache:(const int64_t)libraryId
                                  action:(void (^)(
                                     NSMutableArray * const,
                                     const NSUInteger,
@@ -1939,11 +2018,13 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
         NSArray<VLCMediaLibraryMediaItem *> * const cachedRecentlyAddedVideos = self->_cachedRecentlyAddedVideoMedia;
         const NSUInteger recentlyAddedVideoIndex = cachedRecentlyAddedVideos
-            ? [cachedRecentlyAddedVideos indexOfObjectPassingTest:idCheckBlock] : NSNotFound;
+            ? [cachedRecentlyAddedVideos indexOfObjectPassingTest:idCheckBlock]
+            : NSNotFound;
         NSMutableArray<VLCMediaLibraryMediaItem *> * const recentlyAddedVideosMutable = cachedRecentlyAddedVideos.mutableCopy;
         NSArray<VLCMediaLibraryMediaItem *> * const cachedRecentlyAddedAudios = self->_cachedRecentlyAddedAudioMedia;
         const NSUInteger recentlyAddedAudioIndex = cachedRecentlyAddedAudios
-            ? [cachedRecentlyAddedAudios indexOfObjectPassingTest:idCheckBlock] : NSNotFound;
+            ? [cachedRecentlyAddedAudios indexOfObjectPassingTest:idCheckBlock]
+            : NSNotFound;
         NSMutableArray<VLCMediaLibraryMediaItem *> * const recentlyAddedAudiosMutable = cachedRecentlyAddedAudios.mutableCopy;
 
         NSArray<VLCMediaLibraryMediaItem *> * const cachedRecents = self->_cachedRecentMedia;
@@ -2083,9 +2164,10 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
     if ([item isKindOfClass:VLCMediaLibraryAlbum.class]) {
         VLCMediaLibraryAlbum * const album = (id)item;
         VLCMediaLibraryAlbum * const previousAlbum = (id)previousItem;
+        const BOOL artistMatchChanged = self.filterString.length > 0 && ![album.artistName isEqualToString:previousAlbum.artistName];
         if (![album.title isEqualToString:previousAlbum.title] ||
             (album.numberOfPresentTracks > 0) != (previousAlbum.numberOfPresentTracks > 0) ||
-            (_filterString.length > 0 && ![album.artistName isEqualToString:previousAlbum.artistName]))
+            artistMatchChanged)
             return YES;
         switch (_sortCriteria) {
             case VLC_ML_SORTING_DEFAULT:
@@ -2105,31 +2187,11 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         }
     }
 
-    if ([item isKindOfClass:VLCMediaLibraryGroup.class]) {
-        VLCMediaLibraryGroup * const group = (id)item;
-        VLCMediaLibraryGroup * const previousGroup = (id)previousItem;
-        if (![group.name isEqualToString:previousGroup.name] ||
-            (group.numberOfPresentTotalItems > 0) != (previousGroup.numberOfPresentTotalItems > 0))
-            return YES;
-        switch (_sortCriteria) {
-            case VLC_ML_SORTING_DEFAULT:
-            case VLC_ML_SORTING_ALPHA:
-                return NO;
-            case VLC_ML_SORTING_DURATION:
-                return group.duration != previousGroup.duration;
-            case VLC_ML_SORTING_INSERTIONDATE:
-                return ![group.creationDate isEqualToDate:previousGroup.creationDate];
-            case VLC_ML_SORTING_LASTMODIFICATIONDATE:
-                return ![group.lastModificationDate isEqualToDate:previousGroup.lastModificationDate];
-            default:
-                return YES;
-        }
-    }
-
     // Media labels are lazy lookups, not snapshots of the previous search data.
     // Retain full queries where membership or sort keys cannot be compared safely.
-    return _filterString.length > 0 ||
-           (_sortCriteria != VLC_ML_SORTING_DEFAULT && _sortCriteria != VLC_ML_SORTING_ALPHA) ||
+    const BOOL customSort = _sortCriteria != VLC_ML_SORTING_DEFAULT && _sortCriteria != VLC_ML_SORTING_ALPHA;
+    return self.filterString.length > 0 ||
+           customSort ||
            ![previousItem.displayString isEqualToString:item.displayString];
 }
 
@@ -2141,9 +2203,23 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
     VLCMediaLibraryMediaItem * const mediaItem = [VLCMediaLibraryMediaItem mediaItemForLibraryID:itemId];
     if (mediaItem == nil) {
+        // The item may have disappeared after this update was queued.
+        // Refresh any cached or pending History snapshot that could still include it.
+        [self refreshCachedHistoryMediaIfNeededForMediaID:@(itemId)];
         NSLog(@"Could not find a library media item with this ID. Can't handle update.");
         return;
     }
+    // Metadata changes to played items can affect History rows and search
+    // results without emitting HISTORY_CHANGED. Playback resets send it separately.
+    if (mediaItem.lastPlayedDate > 0) {
+        [self refreshCachedHistoryMediaIfNeededForMediaID:nil];
+    }
+
+    // Independently loaded views can hold this item even when the model's
+    // main and recent media caches do not contain it.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.changeDelegate notifyChange:VLCLibraryModelMediaItemUpdated withObject:mediaItem];
+    });
 
     if (mediaItem.mediaSubType == VLC_ML_MEDIA_SUBTYPE_MOVIE) {
         [self resetCachedListOfMovies];
@@ -2176,7 +2252,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         const BOOL reloadMain = mainCache != nil &&
             ((audio ? self->_audioCacheNeedsReload : self->_videoCacheNeedsReload) ||
              [self shouldReloadCacheForUpdatedItem:mediaItem previousItem:previousItem]);
-        const BOOL reloadRecent = recentCache != nil && self->_filterString.length > 0;
+        const BOOL reloadRecent = recentCache != nil && self.filterString.length > 0;
         if (reloadMain) {
             if (audio) {
                 self->_audioCacheNeedsReload = YES;
@@ -2210,12 +2286,12 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
             [self performAfterCacheWritesOnQueue:self->_mediaItemCacheModificationQueue block:^{
                 switch (mediaItem.mediaType) {
                     case VLC_ML_MEDIA_TYPE_VIDEO:
-                        [self.changeDelegate notifyChange:VLCLibraryModelRecentsMediaItemUpdated 
-                                            withObject:mediaItem];
+                        [self.changeDelegate notifyChange:VLCLibraryModelRecentsMediaItemUpdated
+                                               withObject:mediaItem];
                         break;
                     case VLC_ML_MEDIA_TYPE_AUDIO:
-                        [self.changeDelegate notifyChange:VLCLibraryModelRecentAudioMediaItemUpdated 
-                                            withObject:mediaItem];
+                        [self.changeDelegate notifyChange:VLCLibraryModelRecentAudioMediaItemUpdated
+                                               withObject:mediaItem];
                         break;
                     case VLC_ML_MEDIA_TYPE_UNKNOWN:
                         NSLog(@"Unknown type of media type encountered, don't know what to do in deletion");
@@ -2230,12 +2306,12 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         [self performAfterCacheWritesOnQueue:self->_mediaItemCacheModificationQueue block:^{
             switch (mediaItem.mediaType) {
                 case VLC_ML_MEDIA_TYPE_VIDEO:
-                    [self.changeDelegate notifyChange:VLCLibraryModelVideoMediaItemUpdated 
-                                        withObject:mediaItem];
+                    [self.changeDelegate notifyChange:VLCLibraryModelVideoMediaItemUpdated
+                                           withObject:mediaItem];
                     break;
                 case VLC_ML_MEDIA_TYPE_AUDIO:
-                    [self.changeDelegate notifyChange:VLCLibraryModelAudioMediaItemUpdated 
-                                        withObject:mediaItem];
+                    [self.changeDelegate notifyChange:VLCLibraryModelAudioMediaItemUpdated
+                                           withObject:mediaItem];
                     break;
                 case VLC_ML_MEDIA_TYPE_UNKNOWN:
                     NSLog(@"Unknown type of media type encountered, don't know what to do in update");
@@ -2249,18 +2325,23 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 {
     NSParameterAssert(p_event != NULL);
 
-    const int64_t itemId = p_event->modification.i_entity_id;
+    const int64_t itemId = p_event->deletion.i_entity_id;
+    [self refreshCachedHistoryMediaIfNeededForMediaID:@(itemId)];
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self.changeDelegate notifyChange:VLCLibraryModelMediaItemDeleted withObject:@(itemId)];
+    });
 
     dispatch_barrier_async(_mediaItemCacheModificationQueue,
                            ^{
         // A pending movie fetch may contain this item even if the cache does not.
         [self performCacheMutationForGetter:@selector(cachedListOfMovies)
-                                     block:^{
+                                      block:^{
             NSArray<VLCMediaLibraryMovie *> * const cachedMovies = self->_cachedListOfMovies;
             if (cachedMovies != nil &&
                 [cachedMovies indexOfObjectPassingTest:^BOOL(VLCMediaLibraryMovie * const movie,
-                                                            const NSUInteger __unused index,
-                                                            BOOL * const __unused stop) {
+                                                             const NSUInteger __unused index,
+                                                             BOOL * const __unused stop) {
                 return movie.libraryID == itemId;
             }] != NSNotFound) {
                 [self resetCachedListOfMovies];
@@ -2305,7 +2386,8 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         }
 
         VLCMediaLibraryMediaItem * const mediaItem = cachedMediaIndex != NSNotFound
-            ? cachedMediaArray[cachedMediaIndex] : recentMediaArray[recentMediaIndex];
+            ? cachedMediaArray[cachedMediaIndex]
+            : recentMediaArray[recentMediaIndex];
         // Notify what happened
         if (cachedMediaIndex != NSNotFound) {
             [self replaceMediaTitle:mediaItem.displayString withTitle:nil];
@@ -2321,7 +2403,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                                                withObject:mediaItem];
                         break;
                     case VLC_ML_MEDIA_TYPE_AUDIO:
-                        [self.changeDelegate notifyChange:VLCLibraryModelRecentAudioMediaItemDeleted 
+                        [self.changeDelegate notifyChange:VLCLibraryModelRecentAudioMediaItemDeleted
                                                withObject:mediaItem];
                         break;
                     case VLC_ML_MEDIA_TYPE_UNKNOWN:
@@ -2582,88 +2664,6 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
                 withNotificationName:VLCLibraryModelGenreDeleted];
 }
 
-- (void)handleGroupDeletionEvent:(const vlc_ml_event_t *const)p_event
-{
-    NSParameterAssert(p_event != NULL);
-
-    const int64_t itemId = p_event->modification.i_entity_id;
-
-    dispatch_barrier_async(_groupCacheModificationQueue, ^{
-        [self performCacheMutationForGetter:@selector(cachedListOfGroups) block:^{
-            NSArray<VLCMediaLibraryGroup *> * const cachedGroups = self->_cachedListOfGroups;
-            if (cachedGroups == nil) {
-                return;
-            }
-
-            const NSUInteger groupIdx =
-                [cachedGroups indexOfObjectPassingTest:^BOOL(VLCMediaLibraryGroup * const group,
-                                                             const NSUInteger __unused idx,
-                                                             BOOL * const __unused stop) {
-                return group.libraryID == itemId;
-            }];
-
-            if (groupIdx == NSNotFound) {
-                NSLog(@"Could not handle deletion of group with id %lld in model", itemId);
-                return;
-            }
-
-            VLCMediaLibraryGroup * const groupToDelete = cachedGroups[groupIdx];
-
-            NSMutableArray * const mutableGroups = cachedGroups.mutableCopy;
-            [mutableGroups removeObjectAtIndex:groupIdx];
-            self->_cachedListOfGroups = mutableGroups.copy;
-
-            [self performAfterCacheWritesOnQueue:self->_groupCacheModificationQueue block:^{
-                [self->_defaultNotificationCenter postNotificationName:VLCLibraryModelGroupDeleted
-                                                                object:groupToDelete];
-            }];
-        }];
-    });
-}
-
-- (void)handleGroupUpdateEvent:(const vlc_ml_event_t *const)p_event
-{
-    NSParameterAssert(p_event != NULL);
-
-    const int64_t itemId = p_event->modification.i_entity_id;
-    VLCMediaLibraryGroup * const group = [VLCMediaLibraryGroup groupWithID:itemId];
-    if (group == nil) {
-        NSLog(@"Could not find a library group with this ID. Can't handle update.");
-        return;
-    }
-
-    dispatch_barrier_async(_groupCacheModificationQueue, ^{
-        [self performCacheMutationForGetter:@selector(cachedListOfGroups) block:^{
-            NSArray<VLCMediaLibraryGroup *> * const cachedGroups = self->_cachedListOfGroups;
-            if (cachedGroups == nil) {
-                return;
-            }
-
-            const NSUInteger groupIdx =
-                [cachedGroups indexOfObjectPassingTest:^BOOL(VLCMediaLibraryGroup * const group,
-                                                             const NSUInteger __unused idx,
-                                                             BOOL * const __unused stop) {
-                NSAssert(group != nil, @"Cache list should not contain nil groups");
-                return group.libraryID == itemId;
-            }];
-            VLCMediaLibraryGroup * const previousGroup = groupIdx == NSNotFound ? nil : cachedGroups[groupIdx];
-            if ([self shouldReloadCacheForUpdatedItem:group previousItem:previousGroup]) {
-                [self resetCachedListOfGroups];
-                return;
-            }
-
-            NSMutableArray * const mutableGroups = cachedGroups.mutableCopy;
-            [mutableGroups replaceObjectAtIndex:groupIdx withObject:group];
-            self->_cachedListOfGroups = mutableGroups.copy;
-
-            [self performAfterCacheWritesOnQueue:self->_groupCacheModificationQueue block:^{
-                [self->_defaultNotificationCenter postNotificationName:VLCLibraryModelGroupUpdated
-                                                                object:group];
-            }];
-        }];
-    });
-}
-
 - (void)handlePlaylistAddedEvent:(const vlc_ml_event_t * const)p_event
 {
     NSParameterAssert(p_event != NULL);
@@ -2705,7 +2705,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 
     const int64_t itemId = p_event->modification.i_entity_id;
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self->_defaultNotificationCenter postNotificationName:VLCLibraryModelPlaylistDeleted 
+        [self->_defaultNotificationCenter postNotificationName:VLCLibraryModelPlaylistDeleted
                                                         object:@(itemId)];
     });
 }
@@ -2716,7 +2716,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 {
     const vlc_ml_query_params_t queryParams = [self queryParams];
     vlc_ml_media_list_t * const p_media_list = vlc_ml_list_favorite_audios(_p_mediaLibrary, &queryParams);
-    NSArray * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
+    NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
     if (mediaArray == nil) {
         return @[];
     }
@@ -2728,7 +2728,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
 {
     const vlc_ml_query_params_t queryParams = [self queryParams];
     vlc_ml_media_list_t * const p_media_list = vlc_ml_list_favorite_videos(_p_mediaLibrary, &queryParams);
-    NSArray * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
+    NSArray<VLCMediaLibraryMediaItem *> * const mediaArray = [NSArray arrayFromVlcMediaList:p_media_list];
     if (mediaArray == nil) {
         return @[];
     }
@@ -2744,7 +2744,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         return @[];
     }
     
-    NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_album_list->i_nb_items];
+    NSMutableArray<VLCMediaLibraryAlbum *> * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_album_list->i_nb_items];
     for (size_t x = 0; x < p_album_list->i_nb_items; x++) {
         VLCMediaLibraryAlbum * const album = [[VLCMediaLibraryAlbum alloc] initWithAlbum:&p_album_list->p_items[x]];
         if (album != nil) {
@@ -2763,7 +2763,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         return @[];
     }
     
-    NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_artist_list->i_nb_items];
+    NSMutableArray<VLCMediaLibraryArtist *> * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_artist_list->i_nb_items];
     for (size_t x = 0; x < p_artist_list->i_nb_items; x++) {
         VLCMediaLibraryArtist * const artist = [[VLCMediaLibraryArtist alloc] initWithArtist:&p_artist_list->p_items[x]];
         if (artist != nil) {
@@ -2782,7 +2782,7 @@ static void libraryCallback(void *p_data, const vlc_ml_event_t *p_event)
         return @[];
     }
     
-    NSMutableArray * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_genre_list->i_nb_items];
+    NSMutableArray<VLCMediaLibraryGenre *> * const mutableArray = [[NSMutableArray alloc] initWithCapacity:p_genre_list->i_nb_items];
     for (size_t x = 0; x < p_genre_list->i_nb_items; x++) {
         VLCMediaLibraryGenre * const genre = [[VLCMediaLibraryGenre alloc] initWithGenre:&p_genre_list->p_items[x]];
         if (genre != nil) {

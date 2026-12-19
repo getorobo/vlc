@@ -41,7 +41,7 @@ T.ProgressBar {
     property bool _currentChapterHovered: false
     property real _tooltipPosition: (Widgets.PointingToolTipAttached.instance?.pos.x ?? 0.0) / width
 
-    property color backgroundColor: theme.bg.primary
+    property color backgroundColor: Theme.bg.primary
     property real touchHandlerMargin: VLCStyle.touchHandlerMargin
 
     Keys.onRightPressed: Player.jumpFwd()
@@ -55,14 +55,11 @@ T.ProgressBar {
         seekpointTimer.restart()
     }
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Slider
+    Theme.colorSet: Theme.Slider
 
-        enabled: control.enabled
-        focused: control.visualFocus
-        hovered: hoverHandler.hovered
-    }
+    Theme.enabled: control.enabled
+    Theme.focused: control.visualFocus
+    Theme.hovered: hoverHandler.hovered
 
     Timer {
         id: seekpointTimer
@@ -268,8 +265,7 @@ T.ProgressBar {
                 }
             }
 
-            onCentroidChanged: {
-                // FIXME: Qt 6.5 use xAxis.onActiveValueChanged in the DragHandler
+            xAxis.onActiveValueChanged: {
                 if (filterEvents) {
                     Qt.callLater(dragHandler.moveControl)
                 } else {
@@ -357,7 +353,7 @@ T.ProgressBar {
                     readonly property bool _hovered: hoverHandler.hovered &&
                                             (hoverHandler.point.position.x > x && hoverHandler.point.position.x < x+width)
 
-                    color: _currentChapter < 0 ? theme.fg.primary : control.backgroundColor
+                    color: _currentChapter < 0 ? control.Theme.fg.primary : control.backgroundColor
                     width: sliderRect.width * seekpointsRect.endPosition - x - control._seekPointsDistance
                     x: sliderRect.width * seekpointsRect.startPosition
 
@@ -370,7 +366,7 @@ T.ProgressBar {
 
                         width: sliderRect.width * control.visualPosition - parent.x - control._seekPointsDistance
                         visible: parent._currentChapter === 0
-                        color: theme.fg.primary
+                        color: control.Theme.fg.primary
 
                         // We use dynamic mutability group because time interpolation
                         // may induce rapid change:
@@ -402,22 +398,22 @@ T.ProgressBar {
                     State {
                         name: "visible"
                         PropertyChanges {
-                            target: control;
-                            _currentChapterHovered: seekpointsRect._currentChapter === 0 ? false : control._currentChapterHovered
+                            control._currentChapterHovered: seekpointsRect._currentChapter === 0 ? false : control._currentChapterHovered
+
+                            seekpointsRect.height: control.barHeight
+                            seekpointsRect.y: 0
+                            seekpointsRect.radius: control._seekPointsRadius
                         }
-                        PropertyChanges { target: seekpointsRect; height: control.barHeight }
-                        PropertyChanges { target: seekpointsRect; y: 0 }
-                        PropertyChanges { target: seekpointsRect; radius: control._seekPointsRadius }
                     },
                     State {
                         name: "visibleLarge"
                         PropertyChanges {
-                            target: control;
-                            _currentChapterHovered: seekpointsRect._currentChapter === 0 ? true : control._currentChapterHovered
+                            control._currentChapterHovered: seekpointsRect._currentChapter === 0 ? true : control._currentChapterHovered
+
+                            seekpointsRect.height: control._scaledBarHeight
+                            seekpointsRect.y: control._scaledY
+                            seekpointsRect.radius: control._scaledSeekPointsRadius
                         }
-                        PropertyChanges { target: seekpointsRect; height: control._scaledBarHeight }
-                        PropertyChanges { target: seekpointsRect; y: control._scaledY }
-                        PropertyChanges { target: seekpointsRect; radius: control._scaledSeekPointsRadius }
                     }
                 ]
 
@@ -431,7 +427,7 @@ T.ProgressBar {
             id: progressRect
             width: control.visualPosition * parent.width
             visible: !Player.hasChapters
-            color: theme.fg.primary
+            color: control.Theme.fg.primary
             height: control.barHeight
             radius: control._seekPointsRadius
 
@@ -458,7 +454,7 @@ T.ProgressBar {
 
             height: control.barHeight
             opacity: 0.4
-            color: theme.fg.neutral //FIXME buffer color ?
+            color: control.Theme.fg.neutral //FIXME buffer color ?
             radius: control.barHeight
 
             // TODO: Do not use `Binding` when minimum Qt is 6.12:
@@ -497,44 +493,40 @@ T.ProgressBar {
                     name: "hidden"
                     when: !control.visible
                     PropertyChanges {
-                        target: bufferRect
-                        width: bufferAnimWidth
-                        visible: false
-                        x: 0
-                        animateLoading: false
+                        bufferRect.width: bufferRect.bufferAnimWidth
+                        bufferRect.visible: false
+                        bufferRect.x: 0
+                        bufferRect.animateLoading: false
                     }
                 },
                 State {
                     name: "buffering not started"
                     when: control.visible && Player.buffering === 0 && Player.isStarted
                     PropertyChanges {
-                        target: bufferRect
-                        width: bufferAnimWidth
-                        visible: true
-                        x: (bufferAnimPosition / bufferFrames) * (parent.width - bufferAnimWidth)
-                        animateLoading: true
+                        bufferRect.width: bufferRect.bufferAnimWidth
+                        bufferRect.visible: true
+                        bufferRect.x: (bufferRect.bufferAnimPosition / bufferRect.bufferFrames) * (bufferRect.parent.width - bufferRect.bufferAnimWidth)
+                        bufferRect.animateLoading: true
                     }
                 },
                 State {
                     name: "time to start playing known"
                     when: control.visible && bufferRect.display
                     PropertyChanges {
-                        target: bufferRect
-                        width: Player.buffering * parent.width
-                        visible: true
-                        x: 0
-                        animateLoading: false
+                        bufferRect.width: Player.buffering * bufferRect.parent.width
+                        bufferRect.visible: true
+                        bufferRect.x: 0
+                        bufferRect.animateLoading: false
                     }
                 },
                 State {
                     name: "playing from buffer"
                     when: control.visible && bufferRect.buffering && !bufferRect.display
                     PropertyChanges {
-                        target: bufferRect
-                        width: Player.buffering * parent.width
-                        visible: false
-                        x: 0
-                        animateLoading: false
+                        bufferRect.width: Player.buffering * bufferRect.parent.width
+                        bufferRect.visible: false
+                        bufferRect.x: 0
+                        bufferRect.animateLoading: false
                     }
                 }
             ]
@@ -576,7 +568,7 @@ T.ProgressBar {
         implicitWidth: sliderHandle._size
         implicitHeight: sliderHandle._size
         radius: VLCStyle.margin_small
-        color: theme.fg.primary
+        color: control.Theme.fg.primary
 
         // We use dynamic mutability group because time interpolation
         // may induce rapid change:

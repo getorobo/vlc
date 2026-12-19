@@ -60,10 +60,10 @@ typedef struct
     date_t end_date;
 } decoder_sys_t;
 
-static const uint16_t pi_channels_maps[] =
+static const vlc_channel_mask pi_channels_maps[] =
 {
     0,
-    AOUT_CHAN_CENTER, AOUT_CHANS_2_0, AOUT_CHANS_3_0,
+    AOUT_CHANS_MONO,  AOUT_CHANS_2_0, AOUT_CHANS_3_0,
     AOUT_CHANS_4_0,   AOUT_CHANS_5_0, AOUT_CHANS_5_1,
     AOUT_CHANS_7_0,   AOUT_CHANS_7_1, AOUT_CHANS_8_1,
 };
@@ -158,7 +158,9 @@ static int DecoderOpen( vlc_object_t *p_this )
     }
 
     if( p_dec->fmt_in->audio.i_channels == 0 ||
-        p_dec->fmt_in->audio.i_channels > AOUT_CHAN_MAX )
+        p_dec->fmt_in->audio.i_channels > AOUT_CHAN_MAX ||
+        ( p_dec->fmt_in->audio.i_physical_channels == 0 &&
+          p_dec->fmt_in->audio.i_channels >= ARRAY_SIZE(pi_channels_maps) ) )
     {
         msg_Err( p_dec, "bad channels count (1-%i): %i",
                  AOUT_CHAN_MAX, p_dec->fmt_in->audio.i_channels );

@@ -112,20 +112,10 @@ T.ItemDelegate {
             when: highlighted
 
             PropertyChanges {
-                target: selectedShadow
-                opacity: 1.0
+                selectedShadow.opacity: 1.0
+                unselectedShadow.opacity: 0
+                picture.implicitPlayCoverShowPlay: true
             }
-
-            PropertyChanges {
-                target: unselectedShadow
-                opacity: 0
-            }
-
-            PropertyChanges {
-                target: picture
-                implicitPlayCoverShowPlay: true
-            }
-
         }
     ]
 
@@ -170,93 +160,79 @@ T.ItemDelegate {
 
     // Childs
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Item
+    Theme.colorSet: Theme.Item
 
-        focused: root.visualFocus
-        hovered: root.hovered
+    Theme.focused: root.visualFocus
+    Theme.hovered: root.hovered
+
+    DragHandler {
+        id: dragHandler
+
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+
+        target: null
+
+        onActiveChanged: {
+            if (dragItem) {
+                if (active && !selected) {
+                    root.itemClicked(root._modifiersOnLastPress, true)
+                }
+
+                if (active)
+                    dragItem.Drag.active = true
+                else
+                    dragItem.Drag.drop()
+            }
+        }
     }
 
-    // TODO: Qt bug 6.2: QTBUG-103604
-    DoubleClickIgnoringItem {
-        anchors.fill: parent
+    TapHandler {
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
 
-        DragHandler {
-            id: dragHandler
+        acceptedButtons: Qt.RightButton | Qt.LeftButton
 
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+        onSingleTapped: (eventPoint, button) => {
+            initialAction()
 
-            target: null
-
-            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
-
-            onActiveChanged: {
-                if (dragItem) {
-                    if (active && !selected) {
-                        root.itemClicked(root._modifiersOnLastPress, true)
-                    }
-
-                    if (active)
-                        dragItem.Drag.active = true
-                    else
-                        dragItem.Drag.drop()
-                }
-            }
+            // FIXME: The signals are messed up in this item.
+            //        Right click does not fire itemClicked?
+            if (button === Qt.RightButton)
+                contextMenuButtonClicked(picture, eventPoint.globalPosition);
+            else
+                root.itemClicked(point.modifiers, true);
         }
 
-        TapHandler {
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
-
-            acceptedButtons: Qt.RightButton | Qt.LeftButton
-
-            grabPermissions: TapHandler.CanTakeOverFromHandlersOfDifferentType | TapHandler.ApprovesTakeOverByAnything
-
-            gesturePolicy: TapHandler.ReleaseWithinBounds // TODO: Qt 6.2 bug: Use TapHandler.DragThreshold
-
-            onSingleTapped: (eventPoint, button) => {
-                initialAction()
-
-                // FIXME: The signals are messed up in this item.
-                //        Right click does not fire itemClicked?
-                if (button === Qt.RightButton)
-                    contextMenuButtonClicked(picture, eventPoint.globalPosition);
-                else
-                    root.itemClicked(point.modifiers, true);
-            }
-
-            onDoubleTapped: (eventPoint, button) => {
-                if (button === Qt.LeftButton)
-                    root.itemDoubleClicked(point.modifiers)
-            }
-
-            Component.onCompleted: {
-                canceled.connect(initialAction)
-            }
-
-            function initialAction() {
-                _modifiersOnLastPress = point.modifiers
-
-                root.forceActiveFocus(Qt.MouseFocusReason)
-            }
+        onDoubleTapped: (eventPoint, button) => {
+            if (button === Qt.LeftButton)
+                root.itemDoubleClicked(point.modifiers)
         }
 
-        DelegateTouchTapHandler {
-            delegate: root
+        Component.onCompleted: {
+            canceled.connect(initialAction)
+        }
 
-            onSingleTapped: (eventPoint, button) => {
-                // initial action is handled in `DelegateTouchTapHandler`
-                root.itemClicked(Qt.NoModifier, false)
-                root.itemDoubleClicked(Qt.NoModifier)
-            }
+        function initialAction() {
+            _modifiersOnLastPress = point.modifiers
 
-            onDoubleTapped: (eventPoint, button) => {
-                root.playClicked()
-            }
+            root.forceActiveFocus(Qt.MouseFocusReason)
+        }
+    }
 
-            onContextMenuRequested: (index, globalPoint) => {
-                root.contextMenuButtonClicked(picture ?? null, globalPoint)
-            }
+    DelegateTouchTapHandler {
+        delegate: root
+
+        onSingleTapped: (eventPoint, button) => {
+            // initial action is handled in `DelegateTouchTapHandler`
+            root.itemClicked(Qt.NoModifier, false)
+            root.itemDoubleClicked(Qt.NoModifier)
+        }
+
+        onDoubleTapped: (eventPoint, button) => {
+            root.playClicked()
+        }
+
+        onContextMenuRequested: (index, globalPoint) => {
+            root.contextMenuButtonClicked(picture ?? null, globalPoint)
         }
     }
 
@@ -267,22 +243,15 @@ T.ItemDelegate {
         x: - selectedBorderWidth
         y: - selectedBorderWidth
 
-        enabled: theme.initialized
+        enabled: root.Theme.initialized
 
         //don't show the backgroud unless selected
-        color: root.selected ?  theme.bg.highlight : theme.bg.primary
-        border.color: visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        color: root.selected ?  root.Theme.bg.highlight : root.Theme.bg.primary
+        border.color: visualFocus ? root.Theme.visualFocus : Qt.alpha(root.Theme.visualFocus, 0.0)
     }
 
     contentItem: ColumnLayout {
         id: layout
-
-        // Raise the content item so that the handlers of the control
-        // do not handle events that are to be handled by the handlers
-        // of the content item. Raising the content item should be
-        // fine because content item is supposed to be the foreground
-        // item.
-        z: 1
 
         spacing: 0
 
@@ -291,7 +260,7 @@ T.ItemDelegate {
 
             implicitPlayCoverShowPlay: false
             radius: VLCStyle.gridCover_radius
-            color: theme.bg.secondary
+            color: root.Theme.bg.secondary
 
             Layout.preferredWidth: root.width
             Layout.preferredHeight: (root.pictureHeight / root.pictureWidth) * root.width
@@ -358,8 +327,8 @@ T.ItemDelegate {
 
                 height: implicitHeight
                 color: root.selected
-                    ? theme.fg.highlight
-                    : theme.fg.primary
+                    ? root.Theme.fg.highlight
+                    : root.Theme.fg.primary
             }
         }
 
@@ -370,8 +339,8 @@ T.ItemDelegate {
             text: root.subtitle
             elide: Text.ElideRight
             color: root.selected
-                ? theme.fg.highlight
-                : theme.fg.secondary
+                ? root.Theme.fg.highlight
+                : root.Theme.fg.secondary
 
             Layout.preferredWidth: Math.min(root.width, implicitWidth)
             Layout.alignment: root.textAlignHCenter ? Qt.AlignCenter : Qt.AlignLeft

@@ -75,9 +75,9 @@
     self.model.cachedGenres = @[ [VLCMediaLibraryGenre new] ];
     self.model.cachedListOfShows = @[ [VLCMediaLibraryShow new] ];
     self.model.cachedListOfMovies = @[ [VLCMediaLibraryMovie new] ];
-    self.model.cachedListOfGroups = @[ [VLCMediaLibraryGroup new] ];
     self.model.cachedRecentMedia = @[ [VLCMediaLibraryMediaItem new] ];
     self.model.cachedRecentAudioMedia = @[ [VLCMediaLibraryMediaItem new] ];
+    self.model.cachedHistoryMedia = @[ [VLCMediaLibraryMediaItem new] ];
     self.model.cachedListOfMonitoredFolders = @[ [VLCMediaLibraryEntryPoint new] ];
     self.model.cachedMediaTitles = @[ @"title" ];
 
@@ -95,9 +95,9 @@
     XCTAssertNil(self.model.cachedGenres);
     XCTAssertNil(self.model.cachedListOfShows);
     XCTAssertNil(self.model.cachedListOfMovies);
-    XCTAssertNil(self.model.cachedListOfGroups);
     XCTAssertNil(self.model.cachedRecentMedia);
     XCTAssertNil(self.model.cachedRecentAudioMedia);
+    XCTAssertNil(self.model.cachedHistoryMedia);
     XCTAssertNil(self.model.cachedListOfMonitoredFolders);
     XCTAssertNil(self.model.cachedMediaTitles);
 }

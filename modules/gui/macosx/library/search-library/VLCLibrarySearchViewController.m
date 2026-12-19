@@ -26,29 +26,25 @@
 #import "VLCLibrarySearchProvider.h"
 
 #import "extensions/NSFont+VLCAdditions.h"
-#import "extensions/NSImage+VLCAdditions.h"
 #import "extensions/NSScrollView+VLCAdditions.h"
 #import "extensions/NSString+Helpers.h"
 #import "extensions/NSView+VLCAdditions.h"
 
 #import "library/VLCLibraryCollectionView.h"
-#import "library/VLCLibraryCollectionViewDelegate.h"
+#import "library/VLCLibraryContainerCollectionViewDelegate.h"
 #import "library/VLCLibraryCollectionViewFlowLayout.h"
 #import "library/VLCLibraryCollectionViewItem.h"
 #import "library/VLCLibraryCollectionViewMediaItemListSupplementaryDetailView.h"
 #import "library/VLCLibraryCollectionViewMediaItemSupplementaryDetailView.h"
 #import "library/VLCLibraryCollectionViewSupplementaryElementView.h"
-#import "library/VLCLibraryController.h"
-#import "library/VLCLibraryModel.h"
 #import "library/VLCLibrarySectionedTableViewDelegate.h"
 #import "library/VLCLibraryTableCellView.h"
 #import "library/VLCLibraryTableView.h"
+#import "library/VLCLibraryPage.h"
 #import "library/VLCLibraryWindow.h"
 #import "library/VLCLibraryWindowPersistentPreferences.h"
 
 #import "library/audio-library/VLCLibraryCollectionViewAudioGroupSupplementaryDetailView.h"
-
-#import "main/VLCMain.h"
 
 #import "views/VLCUIUnits.h"
 
@@ -57,8 +53,10 @@
 @property (readwrite) VLCLibraryCollectionViewDelegate *collectionViewDelegate;
 @property (readwrite) VLCLibraryCollectionViewFlowLayout *collectionViewLayout;
 @property (readwrite) VLCLibrarySectionedTableViewDelegate *tableViewDelegate;
-@property (readwrite) NSArray<NSLayoutConstraint *> *internalPlaceholderImageViewSizeConstraints;
-@property (readwrite, nullable) NSView *presentationContainer;
+@property (readwrite) NSView *searchPage;
+@property (readwrite) NSSearchField *searchField;
+@property (readwrite) NSView *searchResultsView;
+@property (readwrite, weak, nullable) NSView *presentationContainer;
 @property (readwrite, copy, nullable) NSString *currentQuery;
 @property (readwrite) NSView *backgroundView;
 @property (readwrite, nullable) NSTimer *searchDebounceTimer;
@@ -69,16 +67,22 @@
 
 - (instancetype)initWithLibraryWindow:(VLCLibraryWindow *)libraryWindow
 {
+    return [self initWithLibraryWindow:libraryWindow
+                             providers:VLCLibrarySearchProvider.defaultProviders];
+}
+
+- (instancetype)initWithLibraryWindow:(VLCLibraryWindow *)libraryWindow
+                            providers:(NSArray<VLCLibrarySearchProvider *> *)providers
+{
     self = [super initWithLibraryWindow:libraryWindow];
     if (self) {
-        _dataSource = [[VLCLibrarySearchDataSource alloc] init];
+        _dataSource = [[VLCLibrarySearchDataSource alloc] initWithProviders:providers];
         self.dataSource.viewMode = VLCLibrarySmallestSentinelViewModeSegment;
 
         [self setupBackgroundView];
         [self setupStatusLabel];
         [self setupCollectionView];
         [self setupTableView];
-        [self setupPlaceholderView];
 
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(dataSourceDidReload:)
@@ -114,6 +118,12 @@
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.statusLabel.font = NSFont.VLClibrarySectionHeaderFont;
     self.statusLabel.alignment = NSTextAlignmentCenter;
+    self.statusLabel.hidden = YES;
+    [self.backgroundView addSubview:self.statusLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.statusLabel.centerXAnchor constraintEqualToAnchor:self.backgroundView.centerXAnchor],
+        [self.statusLabel.centerYAnchor constraintEqualToAnchor:self.backgroundView.centerYAnchor],
+    ]];
 }
 
 - (void)setupCollectionView
@@ -132,7 +142,7 @@
     self.collectionView.allowsEmptySelection = YES;
     self.collectionView.allowsMultipleSelection = YES;
 
-    _collectionViewDelegate = [[VLCLibraryCollectionViewDelegate alloc] init];
+    _collectionViewDelegate = [[VLCLibraryContainerCollectionViewDelegate alloc] initWithCollectionView:self.collectionView];
     self.collectionViewDelegate.itemsAspectRatio = VLCLibraryCollectionViewItemAspectRatioDefaultItem;
     self.collectionViewDelegate.staticItemSize = VLCUIUnits.defaultMediaItemCollectionViewItemSize;
     self.collectionView.delegate = self.collectionViewDelegate;
@@ -204,81 +214,119 @@
     self.dataSource.tableView = self.tableView;
 }
 
-- (void)setupPlaceholderView
+- (void)setupSearchPage
 {
-    _internalPlaceholderImageViewSizeConstraints = @[
-        [NSLayoutConstraint constraintWithItem:self.placeholderImageView
-                                     attribute:NSLayoutAttributeWidth
-                                     relatedBy:NSLayoutRelationEqual
-                                        toItem:nil
-                                     attribute:NSLayoutAttributeNotAnAttribute
-                                    multiplier:0.f
-                                      constant:182.f],
-        [NSLayoutConstraint constraintWithItem:self.placeholderImageView
-                                     attribute:NSLayoutAttributeHeight
-                                     relatedBy:NSLayoutRelationEqual
-                                        toItem:nil
-                                     attribute:NSLayoutAttributeNotAnAttribute
-                                    multiplier:0.f
-                                      constant:182.f],
-    ];
-}
+    self.searchPage = [[NSView alloc] init];
+    self.searchResultsView = [[NSView alloc] init];
+    self.searchResultsView.translatesAutoresizingMaskIntoConstraints = NO;
 
-#pragma mark - Abstract overrides
+    self.searchField = [[NSSearchField alloc] init];
+    self.searchField.translatesAutoresizingMaskIntoConstraints = NO;
+    self.searchField.placeholderString = _NS("Search");
+    self.searchField.accessibilityLabel = _NS("Search the library");
+    self.searchField.sendsSearchStringImmediately = YES;
+    self.searchField.target = self;
+    self.searchField.action = @selector(searchFieldChanged:);
 
-- (NSArray<NSLayoutConstraint *> *)placeholderImageViewSizeConstraints
-{
-    return self.internalPlaceholderImageViewSizeConstraints;
-}
+    [self.searchPage addSubview:self.searchField];
+    [self.searchPage addSubview:self.searchResultsView];
 
-- (id<VLCLibraryDataSource>)currentDataSource
-{
-    return self.dataSource;
+    const CGFloat padding = VLCUIUnits.largeSpacing;
+    NSLayoutYAxisAnchor *topAnchor = self.searchPage.topAnchor;
+    CGFloat topInset = padding;
+    if (@available(macOS 11.0, *)) {
+        topAnchor = self.searchPage.safeAreaLayoutGuide.topAnchor;
+    } else {
+        topInset += VLCUIUnits.libraryWindowContentSafeTopInset;
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [self.searchField.topAnchor constraintEqualToAnchor:topAnchor
+                                                   constant:topInset],
+        [self.searchField.leadingAnchor constraintEqualToAnchor:self.searchPage.leadingAnchor
+                                                       constant:padding],
+        [self.searchField.trailingAnchor constraintEqualToAnchor:self.searchPage.trailingAnchor
+                                                        constant:-padding],
+        [self.searchResultsView.topAnchor constraintEqualToAnchor:self.searchField.bottomAnchor],
+        [self.searchResultsView.leadingAnchor constraintEqualToAnchor:self.searchPage.leadingAnchor],
+        [self.searchResultsView.trailingAnchor constraintEqualToAnchor:self.searchPage.trailingAnchor],
+        [self.searchResultsView.bottomAnchor constraintEqualToAnchor:self.searchPage.bottomAnchor],
+    ]];
+
+    NSEdgeInsets contentInsets = VLCUIUnits.libraryViewScrollViewContentInsets;
+    contentInsets.top = VLCUIUnits.mediumSpacing;
+    self.collectionViewScrollView.contentInsets = contentInsets;
+    self.tableViewScrollView.contentInsets = contentInsets;
 }
 
 #pragma mark - Presentation
+
+- (void)presentSearchView
+{
+    if (self.searchPage == nil) {
+        [self setupSearchPage];
+    }
+
+    const BOOL installPage = self.searchPage.superview != self.libraryTargetView;
+    if (installPage) {
+        VLCLibraryPage * const page = [[VLCLibraryPage alloc] initWithView:self.searchPage
+                                                            showsPageTitle:NO];
+        [self.libraryWindow displayLibraryPage:page];
+    }
+    [self presentInContainer:self.searchResultsView];
+
+    if (installPage && !self.libraryWindow.embeddedVideoPlaybackActive) {
+        [self focusSearchField];
+    }
+}
+
+- (void)focusSearchField
+{
+    [self.searchField.window makeFirstResponder:self.searchField];
+}
 
 - (void)presentInContainer:(NSView *)container
 {
     NSParameterAssert(container);
     const VLCLibraryViewModeSegment viewMode =
         VLCLibraryWindowPersistentPreferences.sharedInstance.searchLibraryViewMode;
-    if (self.presentationContainer == container && self.dataSource.viewMode == viewMode) {
+    const BOOL alreadyPresented = self.backgroundView.superview == container;
+    if (alreadyPresented && self.dataSource.viewMode == viewMode) {
         return;
     }
 
-    if (self.presentationContainer != container) {
-        [self.backgroundView removeFromSuperview];
-        [self.collectionViewScrollView removeFromSuperview];
-        [self.tableViewScrollView removeFromSuperview];
-        [self.statusLabel removeFromSuperview];
-
-        [container addSubview:self.backgroundView];
-        [self.backgroundView applyConstraintsToFillSuperview];
-
-        [container addSubview:self.statusLabel];
-        [NSLayoutConstraint activateConstraints:@[
-            [self.statusLabel.centerXAnchor constraintEqualToAnchor:container.centerXAnchor],
-            [self.statusLabel.centerYAnchor constraintEqualToAnchor:container.centerYAnchor],
-        ]];
-        self.statusLabel.hidden = YES;
+    if (!alreadyPresented) {
+        if (self.backgroundView.superview == self.libraryTargetView) {
+            [self.libraryWindow dismissLibraryOverlayWithView:self.backgroundView];
+        } else {
+            [self.backgroundView removeFromSuperview];
+        }
+        if (container == self.libraryTargetView) {
+            [self.libraryWindow presentLibraryOverlayWithView:self.backgroundView];
+        } else {
+            [container addSubview:self.backgroundView];
+            [self.backgroundView applyConstraintsToFillSuperview];
+        }
     }
 
-    if (self.dataSource.viewMode != viewMode || self.presentationContainer != container) {
+    if (self.dataSource.viewMode != viewMode) {
         if (viewMode == VLCLibraryGridViewModeSegment) {
             [self.tableViewScrollView removeFromSuperview];
-            [container addSubview:self.collectionViewScrollView positioned:NSWindowBelow relativeTo:self.statusLabel];
+            [self.backgroundView addSubview:self.collectionViewScrollView
+                                 positioned:NSWindowBelow
+                                 relativeTo:self.statusLabel];
             [self.collectionViewScrollView applyConstraintsToFillSuperview];
         } else if (viewMode == VLCLibraryListViewModeSegment) {
             [self.collectionViewScrollView removeFromSuperview];
-            [container addSubview:self.tableViewScrollView positioned:NSWindowBelow relativeTo:self.statusLabel];
+            [self.backgroundView addSubview:self.tableViewScrollView
+                                 positioned:NSWindowBelow
+                                 relativeTo:self.statusLabel];
             [self.tableViewScrollView applyConstraintsToFillSuperview];
         }
         self.dataSource.viewMode = viewMode;
-        [self updatePresentationForQuery:self.currentQuery ?: @""];
     }
 
     self.presentationContainer = container;
+    [self updatePresentationForQuery:self.currentQuery ?: @""];
 }
 
 - (void)dismissFromContainer
@@ -286,13 +334,14 @@
     if (self.presentationContainer == nil) {
         return;
     }
-    [self.backgroundView removeFromSuperview];
-    [self.collectionViewScrollView removeFromSuperview];
-    [self.tableViewScrollView removeFromSuperview];
-    [self.statusLabel removeFromSuperview];
-    [self.searchDebounceTimer invalidate];
-    self.searchDebounceTimer = nil;
+    if (self.presentationContainer == self.libraryTargetView) {
+        [self.libraryWindow dismissLibraryOverlayWithView:self.backgroundView];
+    } else {
+        [self.libraryWindow dismissLibraryContainersFromView:self.backgroundView];
+        [self.backgroundView removeFromSuperview];
+    }
     self.presentationContainer = nil;
+    [self clearSearch];
 }
 
 - (void)updatePresentationForQuery:(NSString *)query
@@ -328,6 +377,11 @@
 
 #pragma mark - Search driving
 
+- (void)searchFieldChanged:(NSSearchField *)sender
+{
+    [self searchForString:sender.stringValue];
+}
+
 - (void)searchForString:(NSString *)searchString
 {
     NSParameterAssert(searchString);
@@ -335,6 +389,10 @@
         [self clearSearch];
         return;
     }
+    if ([searchString isEqualToString:self.currentQuery]) {
+        return;
+    }
+    [self.libraryWindow dismissLibraryContainersFromView:self.backgroundView];
 
     self.currentQuery = searchString;
     [self updatePresentationForQuery:searchString];
@@ -358,6 +416,10 @@
 
 - (void)clearSearch
 {
+    if (self.presentationContainer != nil) {
+        [self.libraryWindow dismissLibraryContainersFromView:self.backgroundView];
+    }
+
     [self.searchDebounceTimer invalidate];
     self.searchDebounceTimer = nil;
     self.currentQuery = nil;

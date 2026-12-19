@@ -18,7 +18,6 @@
 import QtQuick
 import QtQuick.Templates as T
 
-
 import VLC.MainInterface
 import VLC.Widgets as Widgets
 
@@ -35,6 +34,8 @@ T.ToolButton {
 
     property size sourceSize: Qt.size(VLCStyle.icon_normal, VLCStyle.icon_normal)
 
+    flat: true
+
     padding: 0
 
     enabled: !paintOnly
@@ -42,7 +43,6 @@ T.ToolButton {
     implicitWidth: control.sourceSize.width + leftPadding + rightPadding
     implicitHeight: control.sourceSize.height + topPadding + bottomPadding
     baselineOffset: contentItem.y + contentItem.baselineOffset
-
 
     Keys.priority: Keys.AfterItem
     Keys.onPressed: (event) => Navigation.defaultKeyAction(event)
@@ -56,24 +56,28 @@ T.ToolButton {
     T.ToolTip.delay: VLCStyle.delayToolTipAppear
     T.ToolTip.text: description
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.ToolButton
+    Theme.colorSet: Theme.ToolButton
 
-        enabled: control.enabled || control.paintOnly
-        focused: control.visualFocus
-        hovered: control.hovered
-        pressed: control.down
-    }
+    Theme.enabled: control.enabled || control.paintOnly
+    Theme.focused: control.visualFocus
+    Theme.hovered: control.hovered
+    Theme.pressed: control.down
 
     background: AnimatedBackground {
         width: control.sourceSize.width
         height: control.sourceSize.height
 
-        enabled: theme.initialized
+        enabled: control.Theme.initialized
 
-        color: theme.bg.primary
-        border.color: control.visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        color: (!control.flat || (control.enabled && (control.hovered || control.down)))
+               ? control.Theme.bg.primary : Qt.alpha(control.Theme.bg.primary, 0.0)
+        border.color: {
+            if (control.visualFocus)
+                return control.Theme.visualFocus
+            if (!control.flat || (control.enabled && (control.hovered || control.down)))
+                return control.Theme.border
+            return Qt.alpha(control.Theme.border, 0.0)
+        }
     }
 
     contentItem: Image {

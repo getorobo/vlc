@@ -32,11 +32,6 @@
 #include "mainui.hpp"
 #include "compositor_accessibility.hpp"
 
-#ifdef QT_DECLARATIVE_PRIVATE
-#include <private/qquickitem_p.h>
-#include <private/qquickwindow_p.h>
-#endif
-
 #ifndef X_DISPLAY_MISSING
 #include <X11/Xlib.h>
 #endif
@@ -179,7 +174,7 @@ bool CompositorX11::init()
         }
     }
 
-#if !defined(QT_NO_ACCESSIBILITY) && defined(QT_DECLARATIVE_PRIVATE)
+#if !defined(QT_NO_ACCESSIBILITY) && defined(QT_QUICK_PRIVATE)
    QAccessible::installFactory(&compositionAccessibleFactory);
 #endif
 

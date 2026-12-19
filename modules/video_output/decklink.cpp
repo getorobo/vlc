@@ -65,10 +65,10 @@
 #define CHANNELS_MAX 6
 
 #if 0
-static const int pi_channels_maps[CHANNELS_MAX+1] =
+static const vlc_channel_mask pi_channels_maps[CHANNELS_MAX+1] =
 {
     0,
-    AOUT_CHAN_CENTER,
+    AOUT_CHANS_MONO,
     AOUT_CHANS_STEREO,
     AOUT_CHANS_3_0,
     AOUT_CHANS_4_0,

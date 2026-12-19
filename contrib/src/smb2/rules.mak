@@ -1,5 +1,5 @@
 # SMB2
-SMB2_VERSION := 6.3.1
+SMB2_VERSION := 7.0.0
 SMB2_URL := $(GITHUB)/sahlberg/libsmb2/archive/refs/tags/libsmb2-$(SMB2_VERSION).tar.gz
 
 ifdef BUILD_NETWORK
@@ -21,7 +21,7 @@ smb2: libsmb2-$(SMB2_VERSION).tar.gz .sum-smb2
 	$(UNPACK)
 	$(MOVE)
 
-SMB2_CONF := -DENABLE_LIBKRB5=OFF
+SMB2_CONF := -DENABLE_LIBKRB5=OFF -DENABLE_LIBDCERPC=OFF
 
 .smb2: smb2 toolchain.cmake
 	$(CMAKECLEAN)

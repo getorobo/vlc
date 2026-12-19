@@ -57,6 +57,11 @@ typedef enum audio_channel_type_t
 } audio_channel_type_t;
 
 /**
+ * Bit or bitfield from AOUT_CHANS_xxx values
+ */
+typedef uint16_t vlc_channel_mask;
+
+/**
  * audio format description
  */
 struct audio_format_t
@@ -66,7 +71,7 @@ struct audio_format_t
 
     /* Describes the channels configuration of the samples (ie. number of
      * channels which are available in the buffer, and positions). */
-    uint16_t     i_physical_channels;
+    vlc_channel_mask i_physical_channels;
 
     /* Describes the chan mode, either set from the input
      * (demux/codec/packetizer) or overridden by the user, used by audio
@@ -105,10 +110,13 @@ struct audio_format_t
 #define AOUT_CHAN_MIDDLERIGHT       0x200
 #define AOUT_CHAN_LFE               0x1000
 
+#define AOUT_CHANS_MONO   (AOUT_CHAN_CENTER)
 #define AOUT_CHANS_FRONT  (AOUT_CHAN_LEFT       | AOUT_CHAN_RIGHT)
 #define AOUT_CHANS_MIDDLE (AOUT_CHAN_MIDDLELEFT | AOUT_CHAN_MIDDLERIGHT)
 #define AOUT_CHANS_REAR   (AOUT_CHAN_REARLEFT   | AOUT_CHAN_REARRIGHT)
 #define AOUT_CHANS_CENTER (AOUT_CHAN_CENTER     | AOUT_CHAN_REARCENTER)
+
+#define AOUT_CHANS_1_0_1  (AOUT_CHAN_CENTER | AOUT_CHAN_LFE)
 
 #define AOUT_CHANS_STEREO AOUT_CHANS_2_0
 #define AOUT_CHANS_2_0    (AOUT_CHANS_FRONT)
@@ -122,12 +130,20 @@ struct audio_format_t
 #define AOUT_CHANS_6_0    (AOUT_CHANS_4_0   | AOUT_CHANS_MIDDLE)
 #define AOUT_CHANS_7_0    (AOUT_CHANS_6_0   | AOUT_CHAN_CENTER)
 #define AOUT_CHANS_7_1    (AOUT_CHANS_5_1   | AOUT_CHANS_MIDDLE)
+#define AOUT_CHANS_8_0    (AOUT_CHANS_7_0   | AOUT_CHAN_REARCENTER)
 #define AOUT_CHANS_8_1    (AOUT_CHANS_7_1   | AOUT_CHAN_REARCENTER)
 
 #define AOUT_CHANS_4_0_MIDDLE (AOUT_CHANS_FRONT | AOUT_CHANS_MIDDLE)
-#define AOUT_CHANS_4_CENTER_REAR (AOUT_CHANS_FRONT | AOUT_CHANS_CENTER)
+#define AOUT_CHANS_4_1_MIDDLE (AOUT_CHANS_4_0_MIDDLE | AOUT_CHAN_LFE)
 #define AOUT_CHANS_5_0_MIDDLE (AOUT_CHANS_4_0_MIDDLE | AOUT_CHAN_CENTER)
+#define AOUT_CHANS_5_1_MIDDLE (AOUT_CHANS_5_0_MIDDLE | AOUT_CHAN_LFE)
 #define AOUT_CHANS_6_1_MIDDLE (AOUT_CHANS_5_0_MIDDLE | AOUT_CHAN_REARCENTER | AOUT_CHAN_LFE)
+#define AOUT_CHANS_3_0_BACK   (AOUT_CHANS_FRONT | AOUT_CHAN_REARCENTER)
+#define AOUT_CHANS_3_1_BACK   (AOUT_CHANS_2_1 | AOUT_CHAN_REARCENTER)
+#define AOUT_CHANS_4_0_BACK   (AOUT_CHANS_FRONT | AOUT_CHANS_CENTER)
+#define AOUT_CHANS_4_1_BACK   (AOUT_CHANS_3_1 | AOUT_CHAN_REARCENTER)
+#define AOUT_CHANS_6_0_BACK   (AOUT_CHANS_4_0 | AOUT_CHANS_CENTER)
+#define AOUT_CHANS_6_1_BACK   (AOUT_CHANS_5_1 | AOUT_CHAN_REARCENTER)
 
 /* Maximum number of mapped channels (or the maximum of bits set in
  * i_physical_channels) */
@@ -135,10 +151,11 @@ struct audio_format_t
 /* Maximum number of unmapped channels */
 #define INPUT_CHAN_MAX              64
 
-static const uint16_t vlc_chan_maps[] =
+/* Default VLC channel layout for a given channel count */
+static const vlc_channel_mask vlc_chan_maps[] =
 {
     0,
-    AOUT_CHAN_CENTER,
+    AOUT_CHANS_MONO,
     AOUT_CHANS_2_0,
     AOUT_CHANS_3_0,
     AOUT_CHANS_4_0,
@@ -153,6 +170,15 @@ static const uint16_t vlc_chan_maps[] =
 #define AOUT_CHANMODE_DUALMONO    0x1
 #define AOUT_CHANMODE_DOLBYSTEREO 0x2
 #define AOUT_CHANMODE_BINAURAL    0x4
+/* AC-3 karaoke stream from ATSC A/52 Annex C
+ * bsmod 7 with acmod 3 or more
+ * acmod 2 has no guide channels and stays plain stereo
+ * left and right hold the backing music
+ * the center channel holds the guide melody
+ * a single guide vocal is in the surround channel
+ * two guide vocals are in the left and right surround channels
+ * a karaoke decoder plays the melody and a single vocal from the center */
+#define AOUT_CHANMODE_KARAOKE     0x8
 
 /**
  * Picture orientation.

@@ -612,6 +612,8 @@ static void InputSourceStatistics(input_source_t *source, input_item_t *item,
 
     es_out_SetTimes( out, f_position, i_time, i_normal_time, i_length,
                      live );
+    if (i_normal_time != VLC_TICK_INVALID)
+        source->reported_normal_time = i_normal_time;
 }
 
 /**
@@ -657,6 +659,8 @@ static void MainLoop( input_thread_t *p_input, bool b_interactive )
         ControlPause(p_input, vlc_tick_now(), true);
 
     bool eof_signaled = false;
+    bool eof_fading = false;
+    bool eof_resumed = false;
 
     demux_t *p_demux = input_priv(p_input)->master->p_demux;
     const bool b_can_demux = p_demux->ops != NULL ?
@@ -692,12 +696,16 @@ static void MainLoop( input_thread_t *p_input, bool b_interactive )
                     i_intf_update = 0;
 
                 eof_signaled = false;
+                eof_fading = false;
+                eof_resumed = false;
             }
             else if( !es_out_IsEmpty( input_priv(p_input)->p_es_out ) )
             {
                 msg_Dbg( p_input, "waiting decoder fifos to empty" );
                 i_wakeup = vlc_tick_now() + INPUT_IDLE_SLEEP;
             }
+            else if( eof_fading )
+                break; /* The fade-out is over, or there was none */
             else
             {
                 bool eof_handled;
@@ -710,12 +718,21 @@ static void MainLoop( input_thread_t *p_input, bool b_interactive )
                     eof_signaled = true;
                 }
                 else
-                    eof_handled = true;
+                    eof_handled = !eof_resumed;
 
                 if (eof_handled)
                     i_wakeup = -1;
-                else
+                else if( !es_out_FadeOut( input_priv(p_input)->p_es_out ) )
                     break;
+                else
+                {
+                    /* Nothing holds the input at EOF: it ends once the last
+                     * picture has faded out. A decoder is not empty while it
+                     * fades out, so the input waits for it above, like for
+                     * the audio drain. When nothing fades, it ends at once. */
+                    eof_fading = true;
+                    i_wakeup = 0;
+                }
             }
 
             /* Update interface and statistics */
@@ -758,11 +775,21 @@ static void MainLoop( input_thread_t *p_input, bool b_interactive )
                 break; /* Wake-up time reached */
             }
 
+            const bool resume = i_type == INPUT_CONTROL_SET_STATE
+                             && param.val.i_int == PLAYING_S;
+
             if( Control( p_input, i_type, param ) )
             {
                 if( ControlIsSeekRequest( i_type ) )
                     i_last_seek_mdate = vlc_tick_now();
                 i_intf_update = 0;
+            }
+
+            /* Nothing else ends an input that is resumed while held at EOF. */
+            if( eof_signaled && resume )
+            {
+                eof_resumed = true;
+                i_wakeup = 0;
             }
 
             /* Update the wakeup time */
@@ -2839,6 +2866,7 @@ static input_source_t *InputSourceNew( const char *psz_mrl )
     }
 
     in->i_normal_time = VLC_TICK_0;
+    in->reported_normal_time = VLC_TICK_INVALID;
 
     return in;
 }
@@ -3128,11 +3156,19 @@ static void SlaveDemux( input_thread_t *p_input )
     input_thread_private_t *priv = input_priv(p_input);
     vlc_tick_t i_time;
 
-    if( demux_Control( input_priv(p_input)->master->p_demux, DEMUX_GET_TIME, &i_time ) )
+    if( demux_Control( priv->master->p_demux, DEMUX_GET_TIME, &i_time ) )
     {
         msg_Err( p_input, "demux doesn't like DEMUX_GET_TIME" );
         return;
     }
+
+    /* Report a changed main origin before the slaves send blocks that use it. */
+    vlc_tick_t normal_time;
+    if( demux_Control( priv->master->p_demux, DEMUX_GET_NORMAL_TIME,
+                       &normal_time ) == VLC_SUCCESS
+     && normal_time != VLC_TICK_INVALID
+     && normal_time != priv->master->reported_normal_time )
+        InputSourceStatistics( priv->master, priv->p_item, priv->p_es_out );
 
     for (size_t i = 0; i < input_priv(p_input)->i_slave; i++)
     {
@@ -3255,7 +3291,7 @@ static void AppendAttachment( input_thread_t *p_input, int i_new,
     int i_attachment = priv->i_attachment;
     int i;
 
-    if ( i_attachment + i_new == 0 )
+    if ( i_new == 0 )
     {
         free( pp_new );
         return;

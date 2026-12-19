@@ -46,10 +46,11 @@ extern NSString * const VLCLibraryModelRecentsMediaListReset;
 extern NSString * const VLCLibraryModelRecentAudioMediaListReset;
 extern NSString * const VLCLibraryModelRecentlyAddedVideoMediaListReset;
 extern NSString * const VLCLibraryModelRecentlyAddedAudioMediaListReset;
+extern NSString * const VLCLibraryModelHistoryMediaListReset;
 extern NSString * const VLCLibraryModelListOfShowsReset;
 extern NSString * const VLCLibraryModelListOfMoviesReset;
-extern NSString * const VLCLibraryModelListOfGroupsReset;
 
+extern NSString * const VLCLibraryModelMediaItemDeleted; // The notification object is the library ID as an NSNumber.
 extern NSString * const VLCLibraryModelAudioMediaItemDeleted;
 extern NSString * const VLCLibraryModelVideoMediaItemDeleted;
 extern NSString * const VLCLibraryModelRecentsMediaItemDeleted;
@@ -57,10 +58,10 @@ extern NSString * const VLCLibraryModelRecentAudioMediaItemDeleted;
 extern NSString * const VLCLibraryModelAlbumDeleted;
 extern NSString * const VLCLibraryModelArtistDeleted;
 extern NSString * const VLCLibraryModelGenreDeleted;
-extern NSString * const VLCLibraryModelGroupDeleted;
 extern NSString * const VLCLibraryModelPlaylistDeleted;
 extern NSString * const VLCLibraryModelShowDeleted;
 
+extern NSString * const VLCLibraryModelMediaItemUpdated;
 extern NSString * const VLCLibraryModelAudioMediaItemUpdated;
 extern NSString * const VLCLibraryModelVideoMediaItemUpdated;
 extern NSString * const VLCLibraryModelRecentsMediaItemUpdated;
@@ -68,7 +69,6 @@ extern NSString * const VLCLibraryModelRecentAudioMediaItemUpdated;
 extern NSString * const VLCLibraryModelAlbumUpdated;
 extern NSString * const VLCLibraryModelArtistUpdated;
 extern NSString * const VLCLibraryModelGenreUpdated;
-extern NSString * const VLCLibraryModelGroupUpdated;
 extern NSString * const VLCLibraryModelPlaylistUpdated;
 extern NSString * const VLCLibraryModelShowUpdated;
 
@@ -112,14 +112,18 @@ extern NSString * const VLCLibraryModelDiscoveryFailed;
 @property (readonly) NSArray <VLCMediaLibraryMediaItem *> *listOfRecentlyAddedVideoMedia;
 @property (readonly) NSArray <VLCMediaLibraryMediaItem *> *listOfRecentlyAddedAudioMedia;
 
+@property (readonly) size_t numberOfHistoryMedia;
+@property (readonly) NSArray <VLCMediaLibraryMediaItem *> *listOfHistoryMedia;
+
+// Up to 20 played library tracks, ranked by play count and following the current search filter.
+@property (readonly) NSArray<VLCMediaLibraryMediaItem *> *listOfMostPlayedAudioMedia;
+
 @property (readonly) size_t numberOfShows;
 @property (readonly) NSArray <VLCMediaLibraryShow *> *listOfShows;
 
 @property (readonly) size_t numberOfMovies;
 @property (readonly) NSArray <VLCMediaLibraryMovie *> *listOfMovies;
 
-@property (readonly) size_t numberOfGroups;
-@property (readonly) NSArray <VLCMediaLibraryGroup *> *listOfGroups;
 
 @property (readonly) NSArray <VLCMediaLibraryEntryPoint *> *listOfMonitoredFolders;
 

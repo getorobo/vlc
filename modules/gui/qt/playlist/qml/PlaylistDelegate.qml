@@ -59,7 +59,7 @@ T.Control {
     required property string artist
     required property string album
     required property string title
-    required property var duration // TODO: Qt 6.2 can not use value type vlcTick
+    required property vlcDuration duration
     required property bool preparsed
 
     // Optional
@@ -123,21 +123,18 @@ T.Control {
 
     // Childs
 
-    readonly property ColorContext colorContext: ColorContext {
-        id: theme
-        colorSet: ColorContext.Item
+    Theme.colorSet: Theme.Item
 
-        focused: delegate.activeFocus
-        hovered: delegate.hovered
-        enabled: delegate.enabled
-    }
+    Theme.focused: delegate.activeFocus
+    Theme.hovered: delegate.hovered
+    Theme.enabled: delegate.enabled
 
     background: Widgets.AnimatedBackground {
-        color: selected ? theme.bg.highlight : theme.bg.primary
+        color: selected ? delegate.Theme.bg.highlight : delegate.Theme.bg.primary
 
-        enabled: theme.initialized
+        enabled: delegate.Theme.initialized
 
-        border.color: delegate.visualFocus ? theme.visualFocus : Qt.alpha(theme.visualFocus, 0.0)
+        border.color: delegate.visualFocus ? delegate.Theme.visualFocus : Qt.alpha(delegate.Theme.visualFocus, 0.0)
 
         Widgets.CurrentIndicator {
             anchors {
@@ -150,13 +147,13 @@ T.Control {
 
             color: {
                 if (delegate.isCurrent)
-                    return theme.accent
+                    return delegate.Theme.accent
 
-                // based on design, ColorContext can't handle this case
+                // based on design, Theme can't handle this case
                 if (!delegate.hovered)
-                    return theme.indicator.alpha(0)
+                    return delegate.Theme.indicator.alpha(0)
 
-                return theme.indicator
+                return delegate.Theme.indicator
             }
         }
     }
@@ -195,7 +192,7 @@ T.Control {
                 asynchronous: true
                 opacity: (status === Image.Ready ? 1.0 : 0.0)
                 radius: VLCStyle.listAlbumCover_radius
-                backgroundColor: theme.bg.primary
+                backgroundColor: delegate.Theme.bg.primary
 
                 sourceSize: Qt.size(width * eDPR, height * eDPR)
 
@@ -257,7 +254,7 @@ T.Control {
 
                 anchors.centerIn: parent
                 visible: (delegate.isCurrent && text !== "")
-                color: theme.accent
+                color: delegate.Theme.accent
                 text: {
                     if (Player.playingState === Player.PLAYING_STATE_PLAYING)
                         return VLCIcons.volume_high
@@ -284,7 +281,7 @@ T.Control {
 
                 font.weight: delegate.isCurrent ? Font.Bold : Font.DemiBold
                 text: delegate.title || qsTr("Unknown Title")
-                color: theme.fg.primary
+                color: delegate.Theme.fg.primary
             }
 
             Widgets.ListSubtitleLabel {
@@ -293,7 +290,7 @@ T.Control {
                 Layout.fillWidth: true
 
                 text: delegate.artist || (delegate.title.length === 0 ? delegate.url : "")
-                color: theme.fg.primary
+                color: delegate.Theme.fg.primary
             }
         }
 
@@ -303,109 +300,98 @@ T.Control {
             text: delegate.duration.formatHMS()
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            color: theme.fg.primary
+            color: delegate.Theme.fg.primary
             opacity: 0.5
         }
     }
 
-    // TODO: Qt bug 6.2: QTBUG-103604
-    DoubleClickIgnoringItem {
-        anchors.fill: parent
+    TapHandler {
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
 
-        TapHandler {
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onSingleTapped: (eventPoint, button) => {
+            initialAction()
 
-            gesturePolicy: TapHandler.ReleaseWithinBounds // TODO: Qt 6.2 bug: Use TapHandler.DragThreshold
-
-            grabPermissions: TapHandler.CanTakeOverFromHandlersOfDifferentType | TapHandler.ApprovesTakeOverByAnything
-
-            onSingleTapped: (eventPoint, button) => {
-                initialAction()
-
-                if (!(delegate.selected && button === Qt.RightButton)) {
-                    view.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
-                    view.currentIndex = index
-                }
-
-                if (contextMenu && button === Qt.RightButton)
-                    contextMenu.popup(delegate.mappedIndex(), eventPoint.globalPosition)
+            if (!(delegate.selected && button === Qt.RightButton)) {
+                view.selectionModel.updateSelection(point.modifiers, view.currentIndex, index)
+                view.currentIndex = index
             }
 
-            onDoubleTapped: (eventPoint, button) => {
-                if (button !== Qt.RightButton) {
-                    MainPlaylistController.goTo(delegate.mappedIndex(), true)
-                }
-            }
+            if (contextMenu && button === Qt.RightButton)
+                contextMenu.popup(delegate.mappedIndex(), eventPoint.globalPosition)
+        }
 
-            Component.onCompleted: {
-                canceled.connect(initialAction)
-            }
-
-            function initialAction() {
-                delegate.forceActiveFocus(Qt.MouseFocusReason)
+        onDoubleTapped: (eventPoint, button) => {
+            if (button !== Qt.RightButton) {
+                MainPlaylistController.goTo(delegate.mappedIndex(), true)
             }
         }
 
-        DragHandler {
-            id: dragHandler
+        Component.onCompleted: {
+            canceled.connect(initialAction)
+        }
 
-            acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
+        function initialAction() {
+            delegate.forceActiveFocus(Qt.MouseFocusReason)
+        }
+    }
 
-            target: null
+    DragHandler {
+        id: dragHandler
 
-            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
+        acceptedDevices: PointerDevice.AllDevices & ~(PointerDevice.TouchScreen)
 
-            onActiveChanged: {
-                if (dragItem) {
-                    if (active) {
-                        if (!selected) {
-                            /* the dragged item is not in the selection, replace the selection */
-                            view.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
-                        }
+        target: null
 
-                        let items
-
-                        const selectedIndexes = view.selectionModel.selectedIndexesFlat
-                        if (view.model instanceof AbstractProxyModel) {
-                            items = []
-                            for (let i = 0; i < selectedIndexes.length; ++i) {
-                                const mappedIndex = view.model.mapToSource(view.model.index(selectedIndexes[i], 0))
-                                items.push(mappedIndex.row)
-                            }
-                        } else {
-                            items = selectedIndexes
-                        }
-
-                        if (items.length <= 0)
-                            return
-
-                        dragItem.indexes = items
-                        dragItem.indexesFlat = true
-                        dragItem.Drag.active = true
-                    } else {
-                        dragItem.Drag.drop()
+        onActiveChanged: {
+            if (dragItem) {
+                if (active) {
+                    if (!selected) {
+                        /* the dragged item is not in the selection, replace the selection */
+                        view.selectionModel.select(index, ItemSelectionModel.ClearAndSelect)
                     }
+
+                    let items
+
+                    const selectedIndexes = view.selectionModel.selectedIndexesFlat
+                    if (view.model instanceof AbstractProxyModel) {
+                        items = []
+                        for (let i = 0; i < selectedIndexes.length; ++i) {
+                            const mappedIndex = view.model.mapToSource(view.model.index(selectedIndexes[i], 0))
+                            items.push(mappedIndex.row)
+                        }
+                    } else {
+                        items = selectedIndexes
+                    }
+
+                    if (items.length <= 0)
+                        return
+
+                    dragItem.indexes = items
+                    dragItem.indexesFlat = true
+                    dragItem.Drag.active = true
+                } else {
+                    dragItem.Drag.drop()
                 }
             }
         }
+    }
 
-        DelegateTouchTapHandler {
-            delegate: delegate
+    DelegateTouchTapHandler {
+        delegate: delegate
 
-            onSingleTapped: (eventPoint, button) => {
-                // initial action is handled in `DelegateTouchTapHandler`
-                MainPlaylistController.goTo(delegate.index, true)
-            }
+        onSingleTapped: (eventPoint, button) => {
+            // initial action is handled in `DelegateTouchTapHandler`
+            MainPlaylistController.goTo(delegate.index, true)
+        }
 
-            onDoubleTapped: (eventPoint, button) => {
-                MainCtx.requestShowPlayerView()
-            }
+        onDoubleTapped: (eventPoint, button) => {
+            MainCtx.requestShowPlayerView()
+        }
 
-            onContextMenuRequested: (index, globalPoint) => {
-                delegate.contextMenu.popup(delegate.mappedIndex(), globalPoint)
-            }
+        onContextMenuRequested: (index, globalPoint) => {
+            delegate.contextMenu.popup(delegate.mappedIndex(), globalPoint)
         }
     }
 
